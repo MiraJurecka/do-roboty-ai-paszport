@@ -28,6 +28,17 @@ Open http://127.0.0.1:3001. No environment file, account, database or additional
 
 Select Anna or Marek as a candidate, Karolina or Tomasz as an employer, or the instructor. Publish a job, apply, switch person and record the employer decision. Changes survive reload in this browser; settings provide export, import and reset. AI and scores simulate prepared scenarios. Use example CVs only.
 
+## Optional PostHog analytics
+
+The app remains analytics-free unless `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` is set at build time.
+
+1. In PostHog Cloud EU, create or select a project and copy its public Project API Key.
+2. Set `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` in Vercel Production, Preview and Development.
+3. Set `VITE_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com`.
+4. Rebuild and redeploy. Do not use a personal API key or secret/private key.
+
+Visitors choose whether to enable analytics from the consent prompt or the privacy page. PostHog is initialized opt-out by default, uses in-memory persistence and has autocapture, pageview/pageleave capture and session recording disabled. After consent, fixed event names are sent for screen categories and workflow actions. Free text, raw URLs, persona IDs and session recordings are not sent. PostHog still receives network metadata such as an IP address.
+
 ## Build and verify
 
 ```sh

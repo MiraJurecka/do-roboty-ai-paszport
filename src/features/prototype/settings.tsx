@@ -4,6 +4,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { usePrototype } from "./store";
 import { serializeState, MAX_IMPORT_BYTES } from "./storage";
 import { PageTitle } from "./shell";
+import posthog from "posthog-js";
+import { getAnalyticsConsent, setAnalyticsConsent } from "@/lib/analytics";
 
 export function downloadText(name: string, text: string, type = "application/json") {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -115,6 +117,17 @@ export function SettingsPage() {
   );
 }
 export function PrivacyPage() {
+  const [consent, setConsent] = useState(getAnalyticsConsent());
+  const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
+
+  function updateConsent(next: "accepted" | "declined") {
+    setAnalyticsConsent(next);
+    setConsent(next);
+    if (!posthogToken) return;
+    if (next === "accepted") posthog.opt_in_capturing();
+    else posthog.opt_out_capturing();
+  }
+
   return (
     <section className="prototype-section max-w-4xl">
       <h1>Prywatność prototypu</h1>
@@ -124,10 +137,38 @@ export function PrivacyPage() {
           ani poufnych informacji.
         </p>
         <p>
-          Profile, aplikacje i ustawienia pozostają w pamięci tej przeglądarki. Aplikacja nie wysyła
-          ich do bazy, dostawcy AI ani systemu analitycznego. Plik eksportu zawiera cały lokalny
-          scenariusz, w tym notatki.
+          Profile, aplikacje i ustawienia pozostają w pamięci tej przeglądarki. Plik eksportu zawiera
+          cały lokalny scenariusz, w tym notatki.
         </p>
+        {posthogToken ? (
+          <div className="prototype-panel prototype-form">
+            <h2>Analityka anonimowa</h2>
+            <p>
+              Po włączeniu PostHog może otrzymać stałe kategorie interakcji, takie jak odwiedzony ekran
+              lub ukończony krok przepływu. Nie wysyłamy treści aplikacji, surowych parametrów adresu,
+              identyfikatorów person ani nagrań sesji.
+            </p>
+            <p role="status">
+              Aktualny wybór:{" "}
+              {consent === "accepted"
+                ? "analityka włączona"
+                : consent === "declined"
+                  ? "analityka wyłączona"
+                  : "niezaznaczono"}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={() => updateConsent("accepted")}>Włącz analitykę</Button>
+              <Button variant="outline" onClick={() => updateConsent("declined")}>
+                Wyłącz analitykę
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p>
+            Analityka anonimowa nie jest podłączona w tej wersji, ponieważ nie skonfigurowano publicznego
+            tokenu projektu PostHog.
+          </p>
+        )}
         <p>
           Możesz usunąć zmiany przyciskiem „Resetuj scenariusz” w ustawieniach lub wyczyścić dane
           witryny w przeglądarce. Hosting może prowadzić własne logi dostępu.

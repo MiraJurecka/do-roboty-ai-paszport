@@ -56,8 +56,6 @@ export function PersonPicker() {
               onClick={async () => {
                 if (await run({ type: "select_person", id: person.id })) {
                   if (posthogToken) {
-                    posthog.reset();
-                    posthog.identify(person.id);
                     posthog.capture("prototype_person_selected", { role: person.role });
                   }
                   navigate(

@@ -1,4 +1,6 @@
-import { HashRouter, Routes, Route, Navigate } from "react-router";
+import { useEffect } from "react";
+import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router";
+import posthog from "posthog-js";
 import { PrototypeProvider } from "./store";
 import { Shell, NotFound } from "./shell";
 import HomePage from "./home";
@@ -19,6 +21,44 @@ import { SettingsPage, PrivacyPage } from "./settings";
 import { CasePage } from "./case";
 import { CandidatePassport, RecruiterPassport, PassportAdmin } from "./passport";
 function AppRoutes() {
+  const location = useLocation();
+
+  useEffect(() => {
+    const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
+    if (!posthogToken) return;
+
+    const screenCategories: Record<string, string> = {
+      "/": "home",
+      "/oferty": "jobs",
+      "/metodologia": "methodology",
+      "/polityka-prywatnosci": "privacy",
+      "/auth": "person_picker",
+      "/app": "workspace",
+      "/app/profil": "candidate_profile",
+      "/app/zapisane": "saved_jobs",
+      "/app/aplikacje": "candidate_applications",
+      "/app/oferty": "employer_jobs",
+      "/app/organizacja": "employer_company",
+      "/app/kandydaci": "employer_applications",
+      "/app/case": "case",
+      "/app/settings": "settings",
+      "/app/paszport": "candidate_passport",
+      "/app/porownanie": "recruiter_passport",
+      "/app/wyniki-paszportu": "passport_results",
+    };
+    const firstPart = `/${location.pathname.split("/").filter(Boolean)[0] ?? ""}`;
+    let category = screenCategories[location.pathname];
+    if (!category && location.pathname.startsWith("/oferty/")) category = "job_detail";
+    if (!category && location.pathname.startsWith("/firmy/")) category = "company_detail";
+    if (!category && location.pathname.startsWith("/aplikuj/")) category = "application";
+    if (!category && location.pathname.startsWith("/app/aplikacje/")) category = "application_detail";
+    if (!category && location.pathname.startsWith("/app/oferty/")) category = "employer_job_editor";
+    if (!category && location.pathname.startsWith("/app/kandydaci/")) category = "employer_application_detail";
+    if (!category) category = screenCategories[firstPart] ?? "other";
+
+    posthog.capture("screen_viewed", { screen_category: category });
+  }, [location.pathname]);
+
   return (
     <Routes>
       <Route element={<Shell />}>

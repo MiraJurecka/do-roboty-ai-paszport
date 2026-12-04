@@ -41,26 +41,7 @@ function useStore() {
   const blockedRef = useRef(loaded.blocked);
   const conflict = useRef(false);
   const migrationStarted = useRef(false);
-  const identifiedPersonId = useRef<string | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const activePerson = currentPerson(state);
-  const syncPosthogIdentity = useCallback((person: ReturnType<typeof currentPerson>) => {
-    if (!posthogToken) return;
-    if (!person) {
-      if (identifiedPersonId.current) {
-        posthog.reset();
-        identifiedPersonId.current = null;
-      }
-      return;
-    }
-    if (identifiedPersonId.current === person.id) return;
-    if (identifiedPersonId.current) posthog.reset();
-    posthog.identify(person.id, { name: person.name, role: person.role });
-    identifiedPersonId.current = person.id;
-  }, []);
-  useEffect(() => {
-    syncPosthogIdentity(activePerson);
-  }, [activePerson, syncPosthogIdentity]);
   function enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const result = queue.current.then(operation, operation);
     queue.current = result;
@@ -150,7 +131,6 @@ function useStore() {
           false,
           action.type === "passport_save" || action.type === "passport_decision",
         );
-        if (action.type === "select_person") syncPosthogIdentity(currentPerson(next));
         return true;
       } catch (e) {
         setError(

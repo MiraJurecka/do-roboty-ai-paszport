@@ -8,5 +8,6 @@ artifacts/
 *.tsbuildinfo
 .env*
 !.env.example
+!.env.production
 npm-debug.log*
 .env
