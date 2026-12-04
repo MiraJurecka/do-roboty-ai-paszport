@@ -151,7 +151,7 @@ export function Shell() {
                 <h2>Daj nam szansę zrobić stronę lepszą dla Ciebie.</h2>
                 <p>
                   Zbieramy lekką, anonimową analitykę — które ekrany działają i gdzie użytkownicy się
-                  zatrzymują. Bez nagrywania ekranu i treści Twoich aplikacji.
+                    zatrzymują. Bez nagrywania ekranu, treści aplikacji i identyfikatorów osób.
                 </p>
               </div>
             </div>

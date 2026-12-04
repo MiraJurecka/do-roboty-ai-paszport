@@ -144,9 +144,9 @@ export function PrivacyPage() {
           <div className="prototype-panel prototype-form">
             <h2>Analityka anonimowa</h2>
             <p>
-              Po włączeniu PostHog może otrzymać stałe kategorie interakcji, takie jak odwiedzony ekran
-              lub ukończony krok przepływu. Nie wysyłamy treści aplikacji, surowych parametrów adresu,
-              identyfikatorów person ani nagrań sesji.
+              Analityka jest domyślnie włączona na publicznym adresie. PostHog może otrzymać stałe
+              kategorie interakcji, takie jak odwiedzony ekran lub ukończony krok przepływu. Nie
+              wysyłamy treści aplikacji, surowych parametrów adresu, identyfikatorów person ani nagrań sesji.
             </p>
             <p role="status">
               Aktualny wybór:{" "}

@@ -78,11 +78,12 @@ a {
   justify-content: space-between;
   gap: 28px;
   margin-inline: auto;
-  padding: 18px;
-  border: 1px solid var(--gui-neutral-5);
+  padding: 20px;
+  border: 2px solid var(--gui-neutral-10);
   border-radius: var(--gui-radius-m);
-  background: var(--gui-neutral-10);
-  box-shadow: 0 18px 50px rgba(25, 20, 28, 0.18);
+  background: var(--gui-color-1-transparent);
+  color: var(--gui-neutral-10);
+  box-shadow: 0 18px 50px rgba(25, 20, 28, 0.28);
   animation: analytics-consent-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .analytics-consent-copy {
@@ -109,8 +110,8 @@ a {
 }
 .analytics-consent-kicker {
   margin: 0 0 3px;
-  color: var(--gui-color-1-ink, var(--gui-link));
-  font-size: var(--gui-text-xs);
+  color: var(--gui-neutral-10);
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: var(--gui-tracking-l);
   text-transform: uppercase;
@@ -118,15 +119,18 @@ a {
 .analytics-consent h2 {
   margin: 0 0 4px;
   font-family: var(--font-display);
-  font-size: clamp(20px, 2vw, 28px);
+  color: var(--gui-neutral-10);
+  font-size: clamp(24px, 2.3vw, 32px);
+  font-weight: 700;
   line-height: 1.05;
 }
 .analytics-consent-copy p:last-child {
   max-width: 680px;
   margin: 0;
-  color: var(--muted-foreground);
-  font-size: var(--gui-text-xs);
-  line-height: var(--gui-leading-s);
+  color: var(--gui-neutral-9);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
 }
 .analytics-consent-actions {
   display: flex;
@@ -138,10 +142,19 @@ a {
 }
 .analytics-consent-details {
   margin-right: 4px;
-  color: var(--gui-link);
-  font-size: var(--gui-text-xs);
+  color: var(--gui-neutral-10);
+  font-size: 14px;
   font-weight: 700;
   text-underline-offset: 4px;
+}
+@media (min-width: 761px) {
+  .analytics-consent-actions [data-slot="button"] {
+    min-height: 48px;
+    font-size: 14px;
+  }
+  .analytics-consent-actions [data-slot="button"]:last-child {
+    min-width: 150px;
+  }
 }
 @keyframes analytics-consent-enter {
   from {
@@ -168,7 +181,11 @@ a {
     height: 48px;
   }
   .analytics-consent h2 {
-    font-size: 20px;
+    font-size: 22px;
+  }
+  .analytics-consent-copy p:last-child {
+    font-size: 14px;
+    line-height: 20px;
   }
   .analytics-consent-actions {
     display: grid;

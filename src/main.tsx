@@ -26,7 +26,7 @@ if (posthogToken && isPublicAnalyticsEnvironment()) {
     defaults: "2026-08-30",
     persistence: "memory",
     cookieless_mode: "always",
-    opt_out_capturing_by_default: analyticsConsent !== "accepted",
+    opt_out_capturing_by_default: analyticsConsent === "declined",
     person_profiles: "identified_only",
     autocapture: false,
     capture_pageview: false,
