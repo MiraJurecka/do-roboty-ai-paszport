@@ -26,6 +26,9 @@ import { usePrototype } from "./store";
 import { currentPerson, publishedJobs } from "./model";
 import { NotFound } from "./shell";
 import { cn } from "@/lib/utils";
+import posthog from "posthog-js";
+
+const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 
 function LocalMap({ jobs }: { jobs: JobWithCompany[] }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -147,6 +150,11 @@ export function JobsPage() {
       else next.delete(key);
     }
     setParams(next);
+    if (posthogToken)
+      posthog.capture("job_search_submitted", {
+        has_query: Boolean(next.get("query")),
+        has_location: Boolean(next.get("location")),
+      });
   }
   const locations = [...new Set(all.flatMap((x) => x.locations))];
   return (
@@ -430,7 +438,14 @@ export function JobPage() {
                     variant="outline"
                     aria-label="Zapisz ofertę"
                     aria-pressed={saved}
-                    onClick={() => run({ type: "toggle_saved", jobId: job.id })}
+                    onClick={async () => {
+                      if (await run({ type: "toggle_saved", jobId: job.id })) {
+                        if (posthogToken)
+                          posthog.capture(saved ? "job_unsaved" : "job_saved", {
+                            job_category: job.category,
+                          });
+                      }
+                    }}
                   >
                     <Bookmark className={cn(saved && "fill-current")} />
                     Zapisz ofertę
@@ -543,6 +558,9 @@ export function CompanyPage() {
               href={company.websiteUrl}
               target="_blank"
               rel="noreferrer"
+              onClick={() => {
+                if (posthogToken) posthog.capture("company_website_opened");
+              }}
             >
               Strona firmy <ArrowUpRight className="size-4" />
             </a>

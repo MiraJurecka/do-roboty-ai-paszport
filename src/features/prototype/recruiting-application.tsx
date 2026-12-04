@@ -4,6 +4,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { ApplicationRecord } from "./application-record";
 import { nextStages, stageLabels, type Application } from "./model";
 import { usePrototype } from "./store";
+import posthog from "posthog-js";
+
+const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 
 export function RecruitingApplication({ application }: { application: Application }) {
   const { state, run } = usePrototype();
@@ -43,6 +46,10 @@ export function RecruitingApplication({ application }: { application: Applicatio
                       if (
                         await run({ type: "stage", applicationId: application.id, stage, note })
                       ) {
+                        if (posthogToken)
+                          posthog.capture("application_stage_updated", {
+                            application_stage: stage,
+                          });
                         setNote("");
                         setAnnouncement(`Zapisano etap: ${stageLabels[stage]}.`);
                       } else pendingFocus.current = false;

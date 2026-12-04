@@ -16,6 +16,10 @@ import { CvAttachment } from "./cv-attachment";
 import { MatchScore } from "./match-score";
 import { RecruitingApplication } from "./recruiting-application";
 import { CandidateApplication } from "./candidate-application";
+import posthog from "posthog-js";
+import { posthogLogger } from "@/lib/posthog-logger";
+
+const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -50,7 +54,9 @@ export function PersonPicker() {
             <Button
               variant="outline"
               onClick={async () => {
-                if (await run({ type: "select_person", id: person.id }))
+                if (await run({ type: "select_person", id: person.id })) {
+                  if (posthogToken)
+                    posthog.capture("prototype_person_selected", { role: person.role });
                   navigate(
                     person.role === "candidate"
                       ? (safeNext ?? "/app")
@@ -58,6 +64,7 @@ export function PersonPicker() {
                         ? "/app/oferty"
                         : "/app/case",
                   );
+                }
               }}
             >
               Wejdź jako {person.name}
@@ -156,8 +163,11 @@ export function ProfilePage({ preview = false }: { preview?: boolean }) {
           location: String(data.get("location")),
         },
       })
-    )
+    ) {
+      if (posthogToken) posthog.capture("profile_saved");
+      posthogLogger.info("profile saved", { workflow: "candidate_profile" });
       setMessage("Profil został zapisany.");
+    }
   }
   return (
     <>
@@ -283,6 +293,8 @@ export function ApplyPage() {
     }
     submittedOnce.current = true;
     if (await run({ type: "submit", jobId: job!.id, notes, generated, answer, consent })) {
+      if (posthogToken) posthog.capture("application_submitted", { job_category: job!.category });
+      posthogLogger.info("application submitted", { job_category: job!.category });
       setSubmitted(true);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         const rect = sendButton.current?.getBoundingClientRect();
@@ -387,8 +399,12 @@ export function ApplyPage() {
                 disabled={submitted}
                 variant="outline"
                 onClick={async () => {
-                  if (await run({ type: "draft", jobId: job.id, notes, generated, answer }))
+                  if (await run({ type: "draft", jobId: job.id, notes, generated, answer })) {
+                    if (posthogToken)
+                      posthog.capture("application_draft_saved", { job_category: job.category });
+                    posthogLogger.info("application draft saved", { job_category: job.category });
                     setMessage("Szkic został zapisany.");
+                  }
                 }}
               >
                 Zapisz szkic
