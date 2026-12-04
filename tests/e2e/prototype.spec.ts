@@ -405,7 +405,11 @@ test("the public app CSP allows PostHog's EU ingestion host", async ({ page }) =
       return header.key === "Content-Security-Policy";
     })?.value;
   if (!csp) throw new Error("Vercel Content-Security-Policy header is missing.");
-  expect(csp).toContain("connect-src 'self' https://eu.i.posthog.com");
+  const connectSrc = csp
+    .split(";")
+    .map((directive) => directive.trim().split(/\s+/))
+    .find(([name]) => name === "connect-src");
+  expect(connectSrc).toContain("https://eu.i.posthog.com");
 
   await page.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document") {
