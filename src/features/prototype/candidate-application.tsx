@@ -3,6 +3,9 @@ import { Button } from "@/components/ui/button";
 import { ApplicationRecord } from "./application-record";
 import type { Application } from "./model";
 import { usePrototype } from "./store";
+import posthog from "posthog-js";
+
+const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 
 export function CandidateApplication({ application }: { application: Application }) {
   const { state, run } = usePrototype();
@@ -46,6 +49,7 @@ export function CandidateApplication({ application }: { application: Application
                   onClick={async () => {
                     focusAfter.current = "status";
                     if (await run({ type: "withdraw", applicationId: application.id })) {
+                      if (posthogToken) posthog.capture("application_withdrawn");
                       setConfirming(false);
                       setAnnouncement("Aplikacja została wycofana.");
                     } else focusAfter.current = null;

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Notice, PageTitle } from "./shell";
 import { Field } from "./workspace";
 import { usePrototype } from "./store";
+import posthog from "posthog-js";
 import {
   decisionSchema,
   passportCases,
@@ -17,6 +18,8 @@ import {
   type Passport,
   type StorySource,
 } from "./passport-data";
+
+const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 
 const textFields = [
   ["context", "Kontekst pracy"],
@@ -386,6 +389,7 @@ function PassportEditor({ id }: { id: string }) {
         value: { ...(shared ? value : savedPassport), shared },
       })
     ) {
+      if (posthogToken) posthog.capture(shared ? "passport_shared" : "passport_unshared");
       setConfirmation(
         shared
           ? "Zapisano. Rekruter widzi Paszport w tej przeglądarce."
@@ -596,7 +600,18 @@ function Comparison({
       return;
     }
     setError("");
-    if (await run({ type: "passport_decision", value: parsed.data })) setSaved(true);
+    if (await run({ type: "passport_decision", value: parsed.data })) {
+      if (posthogToken)
+        posthog.capture("recruiting_decision_saved", {
+          comparison_path: path,
+          comparison_variant: variant,
+          decision_type:
+            parsed.data.choice === "none" || parsed.data.choice === "more"
+              ? parsed.data.choice
+              : "interview",
+        });
+      setSaved(true);
+    }
   }
   return (
     <>
