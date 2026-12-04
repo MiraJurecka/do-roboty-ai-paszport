@@ -31,6 +31,9 @@ if (posthogToken && isPublicAnalyticsEnvironment()) {
     autocapture: false,
     capture_pageview: false,
     capture_pageleave: false,
+    capture_heatmaps: false,
+    enable_heatmaps: false,
+    capture_performance: false,
     disable_session_recording: true,
     // Keep browser-based development checks from being dropped as bot traffic.
     opt_out_useragent_filter: import.meta.env.DEV,
@@ -38,6 +41,10 @@ if (posthogToken && isPublicAnalyticsEnvironment()) {
       serviceName: "doroboty-ai-case-web",
       environment: import.meta.env.MODE,
     },
+  });
+  posthog.register({
+    public_host: window.location.hostname,
+    app_environment: "public",
   });
 } else if (import.meta.env.DEV) {
   console.error(

@@ -57,7 +57,11 @@ function AppRoutes() {
     if (!category && location.pathname.startsWith("/app/kandydaci/")) category = "employer_application_detail";
     if (!category) category = screenCategories[firstPart] ?? "other";
 
-    posthog.capture("screen_viewed", { screen_category: category });
+    posthog.capture("screen_viewed", {
+      screen_category: category,
+      public_host: window.location.hostname,
+      app_environment: "public",
+    });
   }, [location.pathname]);
 
   return (
