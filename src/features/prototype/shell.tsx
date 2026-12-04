@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import {
   Menu,
   ArrowUpRight,
+  Cookie,
   X,
   BriefcaseBusiness,
   UserRound,
@@ -18,6 +19,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { currentPerson } from "./model";
 import { usePrototype } from "./store";
 import { cn } from "@/lib/utils";
+import posthog from "posthog-js";
+import { getAnalyticsConsent, setAnalyticsConsent, isPublicAnalyticsEnvironment } from "@/lib/analytics";
 const publicRoleEntries = [
   { role: "candidate", label: "Strefa kandydata", workspace: "/app" },
   { role: "employer", label: "Strefa pracodawcy", workspace: "/app/oferty" },
@@ -76,6 +79,15 @@ export function Shell() {
     : null;
   const workspace = pathname.startsWith("/app") && person;
   const [menuAt, setMenuAt] = useState<string | null>(null);
+  const [analyticsConsent, setConsent] = useState(getAnalyticsConsent());
+  const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
+  function chooseAnalyticsConsent(next: "accepted" | "declined") {
+    setAnalyticsConsent(next);
+    setConsent(next);
+    if (!posthogToken) return;
+    if (next === "accepted") posthog.opt_in_capturing();
+    else posthog.opt_out_capturing();
+  }
   const main = useRef<HTMLElement>(null);
   const lastPath = useRef(pathname);
   useEffect(() => {
@@ -122,6 +134,40 @@ export function Shell() {
       <div key={`${state.activePersonId}:${pathname}`}>
         <Outlet />
       </div>
+      {posthogToken &&
+        isPublicAnalyticsEnvironment() &&
+        analyticsConsent === null && (
+          <aside
+            role="dialog"
+            aria-label="Zgoda na analitykę"
+            className="analytics-consent"
+          >
+            <div className="analytics-consent-copy">
+              <span className="analytics-consent-icon" aria-hidden="true">
+                <Cookie />
+              </span>
+              <div>
+                <p className="analytics-consent-kicker">Małe ciasteczko, większa troska o UX</p>
+                <h2>Daj nam szansę zrobić stronę lepszą dla Ciebie.</h2>
+                <p>
+                  Zbieramy lekką, anonimową analitykę — które ekrany działają i gdzie użytkownicy się
+                  zatrzymują. Bez nagrywania ekranu i treści Twoich aplikacji.
+                </p>
+              </div>
+            </div>
+            <div className="analytics-consent-actions">
+              <Link to="/polityka-prywatnosci" className="analytics-consent-details">
+                Jak to działa
+              </Link>
+              <Button variant="outline" onClick={() => chooseAnalyticsConsent("declined")}>
+                Nie teraz
+              </Button>
+              <Button onClick={() => chooseAnalyticsConsent("accepted")}>
+                Jasne, pomogę
+              </Button>
+            </div>
+          </aside>
+        )}
     </>
   );
   return (

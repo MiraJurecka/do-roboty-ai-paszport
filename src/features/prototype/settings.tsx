@@ -150,7 +150,11 @@ export function PrivacyPage() {
             </p>
             <p role="status">
               Aktualny wybór:{" "}
-              {consent === "declined" ? "analityka wyłączona" : "analityka włączona"}
+              {consent === "accepted"
+                ? "analityka włączona"
+                : consent === "declined"
+                  ? "analityka wyłączona"
+                  : "jeszcze nie wybrano"}
             </p>
             <div className="flex flex-wrap gap-3">
               <Button onClick={() => updateConsent("accepted")}>Włącz analitykę</Button>
