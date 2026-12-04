@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import posthog from "posthog-js";
 import { PostHogErrorBoundary, PostHogProvider } from "@posthog/react";
 import { App } from "./features/prototype/app";
-import { getAnalyticsConsent } from "./lib/analytics";
+import { getAnalyticsConsent, isPublicAnalyticsEnvironment } from "./lib/analytics";
 import "./app/globals.css";
 
 const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
@@ -20,13 +20,14 @@ function RenderErrorProbe() {
   return <App />;
 }
 
-if (posthogToken) {
+if (posthogToken && isPublicAnalyticsEnvironment()) {
   posthog.init(posthogToken, {
     api_host: posthogHost,
     defaults: "2026-08-30",
     persistence: "memory",
     cookieless_mode: "always",
-    opt_out_capturing_by_default: analyticsConsent !== "accepted",
+    opt_out_capturing_by_default: analyticsConsent === "declined",
+    person_profiles: "identified_only",
     autocapture: false,
     capture_pageview: false,
     capture_pageleave: false,

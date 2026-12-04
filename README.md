@@ -37,7 +37,7 @@ The app remains analytics-free unless `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` is set
 3. Set `VITE_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com`.
 4. Rebuild and redeploy. Do not use a personal API key or secret/private key.
 
-Visitors choose whether to enable analytics from the consent prompt or the privacy page. PostHog is initialized opt-out by default, uses in-memory persistence and has autocapture, pageview/pageleave capture and session recording disabled. After consent, fixed event names are sent for screen categories and workflow actions. Free text, raw URLs, persona IDs and session recordings are not sent. PostHog still receives network metadata such as an IP address.
+Public-domain visits collect fixed event names automatically. Localhost and 127.0.0.1 are excluded. PostHog uses in-memory persistence and has autocapture, pageleave capture and session recording disabled. Visitors can withdraw collection from the privacy page. Fixed event names cover screen categories and workflow actions; free text, raw URLs and persona IDs are not sent. PostHog still receives network metadata such as an IP address.
 
 ## Build and verify
 

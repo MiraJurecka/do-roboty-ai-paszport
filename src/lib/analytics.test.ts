@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getAnalyticsConsent, setAnalyticsConsent } from "./analytics";
+import { getAnalyticsConsent, isPublicAnalyticsEnvironment, setAnalyticsConsent } from "./analytics";
 
 const store = new Map<string, string>();
 
 vi.stubGlobal("window", {
+  location: { hostname: "do-roboty-ai-paszport.vercel.app" },
   localStorage: {
     getItem(key: string) {
       return store.get(key) ?? null;
@@ -19,6 +20,9 @@ afterEach(() => {
 });
 
 describe("analytics consent", () => {
+  it("only enables public-domain analytics", () => {
+    expect(isPublicAnalyticsEnvironment()).toBe(true);
+  });
   it("starts with no choice", () => {
     expect(getAnalyticsConsent()).toBeNull();
   });

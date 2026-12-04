@@ -18,8 +18,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { currentPerson } from "./model";
 import { usePrototype } from "./store";
 import { cn } from "@/lib/utils";
-import posthog from "posthog-js";
-import { getAnalyticsConsent, setAnalyticsConsent } from "@/lib/analytics";
 const publicRoleEntries = [
   { role: "candidate", label: "Strefa kandydata", workspace: "/app" },
   { role: "employer", label: "Strefa pracodawcy", workspace: "/app/oferty" },
@@ -78,15 +76,6 @@ export function Shell() {
     : null;
   const workspace = pathname.startsWith("/app") && person;
   const [menuAt, setMenuAt] = useState<string | null>(null);
-  const [analyticsConsent, setConsent] = useState(getAnalyticsConsent());
-  const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
-  function chooseAnalyticsConsent(next: "accepted" | "declined") {
-    setAnalyticsConsent(next);
-    setConsent(next);
-    if (!posthogToken) return;
-    if (next === "accepted") posthog.opt_in_capturing();
-    else posthog.opt_out_capturing();
-  }
   const main = useRef<HTMLElement>(null);
   const lastPath = useRef(pathname);
   useEffect(() => {
@@ -108,24 +97,6 @@ export function Shell() {
         : candidateNav;
   const content = (
     <>
-      {posthogToken && analyticsConsent === null && (
-        <aside
-          role="dialog"
-          aria-label="Zgoda na analitykę"
-          className="mx-auto mb-4 flex max-w-[1280px] flex-col gap-3 rounded-[10px] border border-border bg-background p-4 shadow-lg lg:flex-row lg:items-center lg:justify-between"
-        >
-          <p className="text-sm">
-            Czy chcesz włączyć anonimową analitykę PostHog? Odwiedzamy tylko stałe kategorie ekranów
-            i przepływów.
-          </p>
-          <div className="flex flex-none gap-2">
-            <Button variant="outline" onClick={() => chooseAnalyticsConsent("declined")}>
-              Nie teraz
-            </Button>
-            <Button onClick={() => chooseAnalyticsConsent("accepted")}>Włącz analitykę</Button>
-          </div>
-        </aside>
-      )}
       <div className={workspace ? undefined : "mx-auto max-w-[1280px] px-5 pt-4 lg:px-8"}>
         <aside aria-label="Informacja o prototypie" className="prototype-notice">
           Konto demonstracyjne. Wpisuj wyłącznie fikcyjne dane — bez prawdziwych danych osobowych

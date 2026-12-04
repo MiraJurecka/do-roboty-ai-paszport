@@ -5,7 +5,7 @@ import { usePrototype } from "./store";
 import { serializeState, MAX_IMPORT_BYTES } from "./storage";
 import { PageTitle } from "./shell";
 import posthog from "posthog-js";
-import { getAnalyticsConsent, setAnalyticsConsent } from "@/lib/analytics";
+import { getAnalyticsConsent, setAnalyticsConsent, isPublicAnalyticsEnvironment } from "@/lib/analytics";
 
 export function downloadText(name: string, text: string, type = "application/json") {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -140,7 +140,7 @@ export function PrivacyPage() {
           Profile, aplikacje i ustawienia pozostają w pamięci tej przeglądarki. Plik eksportu zawiera
           cały lokalny scenariusz, w tym notatki.
         </p>
-        {posthogToken ? (
+        {posthogToken && isPublicAnalyticsEnvironment() ? (
           <div className="prototype-panel prototype-form">
             <h2>Analityka anonimowa</h2>
             <p>
@@ -150,11 +150,7 @@ export function PrivacyPage() {
             </p>
             <p role="status">
               Aktualny wybór:{" "}
-              {consent === "accepted"
-                ? "analityka włączona"
-                : consent === "declined"
-                  ? "analityka wyłączona"
-                  : "niezaznaczono"}
+              {consent === "declined" ? "analityka wyłączona" : "analityka włączona"}
             </p>
             <div className="flex flex-wrap gap-3">
               <Button onClick={() => updateConsent("accepted")}>Włącz analitykę</Button>

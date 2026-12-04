@@ -20,12 +20,13 @@ import { EmployerJobs, EmployerJobEditor, CompanyEditor } from "./employer";
 import { SettingsPage, PrivacyPage } from "./settings";
 import { CasePage } from "./case";
 import { CandidatePassport, RecruiterPassport, PassportAdmin } from "./passport";
+import { isPublicAnalyticsEnvironment } from "@/lib/analytics";
 function AppRoutes() {
   const location = useLocation();
 
   useEffect(() => {
     const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
-    if (!posthogToken) return;
+    if (!posthogToken || !isPublicAnalyticsEnvironment()) return;
 
     const screenCategories: Record<string, string> = {
       "/": "home",
