@@ -395,9 +395,7 @@ test("failed v1 migration warns and keeps Passport data exportable", async ({ pa
   const exported = parseState(await readFile(path, "utf8"));
   expect(exported.passports["candidate-anna"]).toEqual(passportCases[0].initial);
 });
-test("the public app works with the Vercel same-origin Content Security Policy", async ({
-  page,
-}) => {
+test("the public app CSP allows PostHog's EU ingestion host", async ({ page }) => {
   const config = JSON.parse(
     await readFile(new URL("../../vercel.json", import.meta.url), "utf8"),
   ) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> };
@@ -407,6 +405,7 @@ test("the public app works with the Vercel same-origin Content Security Policy",
       return header.key === "Content-Security-Policy";
     })?.value;
   if (!csp) throw new Error("Vercel Content-Security-Policy header is missing.");
+  expect(csp).toContain("connect-src 'self' https://eu.i.posthog.com");
 
   await page.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document") {
