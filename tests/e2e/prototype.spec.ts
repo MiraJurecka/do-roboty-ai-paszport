@@ -410,6 +410,7 @@ test("the public app CSP allows PostHog's EU ingestion host", async ({ page }) =
     .map((directive) => directive.trim().split(/\s+/))
     .find(([name]) => name === "connect-src");
   expect(connectSrc).toContain("https://eu.i.posthog.com");
+  expect(connectSrc).toContain("https://eu-assets.i.posthog.com");
 
   await page.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document") {
