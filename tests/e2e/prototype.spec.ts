@@ -21,6 +21,24 @@ async function application(page: Page) {
   await page.getByRole("button", { name: "Wyślij aplikację", exact: true }).click();
 }
 
+test("candidate and employer workspaces keep private accounts separated", async ({ page }) => {
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/aplikacje");
+  await expect(page.getByText("Brak aplikacji spełniających kryteria.")).toBeVisible();
+
+  await page.goto("/#/auth/sign-in");
+  await page.getByRole("button", { name: "Wejdź jako Marek Nowak", exact: true }).click();
+  await page.goto("/#/app/aplikacje");
+  await expect(page.getByText("AI Product Manager", { exact: true })).toBeVisible();
+  await expect(page.getByText("Anna Kowalska", { exact: true })).toHaveCount(0);
+
+  await page.goto("/#/auth/sign-in");
+  await page.getByRole("button", { name: "Wejdź jako Tomasz Zieliński", exact: true }).click();
+  await page.goto("/#/app/kandydaci");
+  await expect(page.getByText("Brak aplikacji spełniających kryteria.")).toBeVisible();
+  await expect(page.getByText("Marek Nowak", { exact: true })).toHaveCount(0);
+});
+
 test("demo data boundary is visible on direct links and after choosing a person", async ({
   page,
 }) => {
@@ -29,9 +47,9 @@ test("demo data boundary is visible on direct links and after choosing a person"
   const notice = page.getByRole("complementary", { name: "Informacja o prototypie" });
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("wyłącznie fikcyjne dane");
-  await expect(notice).toContainText("nie jest logowaniem ani ochroną danych");
-  await expect(notice).toContainText("eksport zawiera także notatki");
-  await expect(notice).toContainText("jednej karcie");
+  await expect(notice).toContainText("Konto demonstracyjne");
+  await expect(notice).toContainText("Widoczność i przełączanie kont");
+  await expect(notice).toContainText("Scenariusz jest zapisany");
   const person = page.getByRole("button", { name: "Wejdź jako Anna Kowalska", exact: true });
   await person.focus();
   await page.keyboard.press("Enter");

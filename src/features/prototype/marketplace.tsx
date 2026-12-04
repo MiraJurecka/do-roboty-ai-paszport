@@ -456,7 +456,7 @@ export function JobPage() {
                   className={buttonVariants()}
                   to={`/auth/sign-in?audience=candidate&next=${encodeURIComponent(`/aplikuj/${job.slug}`)}`}
                 >
-                  Wybierz osobę i aplikuj
+                  Wybierz konto kandydata i aplikuj
                 </Link>
               ) : (
                 <p>Aplikacje są dostępne z profilu kandydata.</p>

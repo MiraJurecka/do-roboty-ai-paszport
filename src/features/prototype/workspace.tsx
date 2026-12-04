@@ -42,15 +42,39 @@ export function PersonPicker() {
   const safeNext = next && /^\/(?!\/)/.test(next) && !next.startsWith("/auth") ? next : null;
   return (
     <section className="prototype-section max-w-4xl">
-      <h1>Wybierz osobę</h1>
+      <h1>Wybierz konto demonstracyjne</h1>
       <p className="mt-4 mb-8 text-muted-foreground">
-        Wybierz profil, z którego chcesz korzystać w prototypie. Hasło nie jest potrzebne.
+        Każde konto ma własny obszar. Kandydaci widzą swoje oferty i aplikacje, a pracownicy rekrutacji
+        widzą kandydatury tylko dla swojej firmy. Przełączanie konta nie przenosi danych między kontami.
       </p>
       <div className="grid gap-5 sm:grid-cols-2">
         {people.map((person) => (
           <article key={person.id} className="prototype-panel">
-            <h2 className="text-xl">{person.name}</h2>
-            <p className="my-4 text-muted-foreground">{person.headline}</p>
+            <div className="flex items-start gap-4">
+              <span
+                aria-hidden="true"
+                className="grid size-12 shrink-0 place-items-center rounded-full bg-[var(--gui-color-1)] text-sm font-bold"
+              >
+                {person.name
+                  .split(" ")
+                  .map((part) => part[0])
+                  .join("")
+                  .slice(0, 2)}
+              </span>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                  {person.role === "candidate"
+                    ? "Konto kandydata"
+                    : person.role === "employer"
+                      ? "Konto pracodawcy"
+                      : "Konto prowadzącego"}
+                </p>
+                <h2 className="mt-1 text-xl">{person.name}</h2>
+              </div>
+            </div>
+            <p className="my-4 text-muted-foreground">
+              {person.headline || "Materiał demonstracyjny"}
+            </p>
             <Button
               variant="outline"
               onClick={async () => {
@@ -95,7 +119,7 @@ export function RequireRole({
           .
         </p>
         <Link className={buttonVariants({ variant: "outline" })} to="/auth/sign-in">
-          Zmień osobę
+          Zmień konto
         </Link>
       </Empty>
     );

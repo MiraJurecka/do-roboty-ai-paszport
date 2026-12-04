@@ -128,10 +128,9 @@ export function Shell() {
       )}
       <div className={workspace ? undefined : "mx-auto max-w-[1280px] px-5 pt-4 lg:px-8"}>
         <aside aria-label="Informacja o prototypie" className="prototype-notice">
-          To prototyp do ćwiczeń. Wpisuj wyłącznie fikcyjne dane — bez prawdziwych danych osobowych
-          i poufnych informacji. Wybór osoby nie jest logowaniem ani ochroną danych. Scenariusz może
-          być zapisany w tej przeglądarce; eksport zawiera także notatki. Edytuj scenariusz w jednej
-          karcie, aby uniknąć konfliktów zapisu.
+          Konto demonstracyjne. Wpisuj wyłącznie fikcyjne dane — bez prawdziwych danych osobowych
+          i poufnych informacji. Widoczność i przełączanie kont służą do demonstracji, nie stanowią
+          zabezpieczenia produkcyjnego. Scenariusz jest zapisany w tej przeglądarce.
         </aside>
       </div>
       <>
@@ -226,7 +225,7 @@ export function Shell() {
                 Wszystkie oferty
               </Link>
               <Link className="nav-link" to="/auth/sign-in">
-                Zmień osobę
+                Zmień konto
               </Link>
             </nav>
           </aside>
@@ -239,7 +238,10 @@ export function Shell() {
                     ? "Strefa pracodawcy"
                     : "Case study"}
               </span>
-              <Link to="/auth/sign-in">{person.name}</Link>
+              <Link to="/auth/sign-in">
+                <span>{person.name}</span>
+                <span className="text-muted-foreground"> · Zmień konto</span>
+              </Link>
             </div>
             <main id="main" ref={main} tabIndex={-1} className="main-content outline-none">
               {content}
