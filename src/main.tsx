@@ -6,6 +6,7 @@ import { App } from "./features/prototype/app";
 import "./app/globals.css";
 
 const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
+const posthogHost = import.meta.env.VITE_PUBLIC_POSTHOG_HOST?.trim() || "https://eu.i.posthog.com";
 
 function RenderErrorProbe() {
   if (
@@ -19,7 +20,7 @@ function RenderErrorProbe() {
 
 if (posthogToken) {
   posthog.init(posthogToken, {
-    api_host: import.meta.env.VITE_PUBLIC_POSTHOG_HOST,
+    api_host: posthogHost,
     defaults: "2026-08-30",
     // Keep browser-based development checks from being dropped as bot traffic.
     opt_out_useragent_filter: import.meta.env.DEV,
