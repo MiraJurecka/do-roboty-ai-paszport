@@ -7,10 +7,22 @@ import "./app/globals.css";
 
 const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 
+function RenderErrorProbe() {
+  if (
+    import.meta.env.DEV &&
+    new URLSearchParams(window.location.search).has("posthog-render-error")
+  ) {
+    throw new Error("PostHog render boundary verification");
+  }
+  return <App />;
+}
+
 if (posthogToken) {
   posthog.init(posthogToken, {
     api_host: import.meta.env.VITE_PUBLIC_POSTHOG_HOST,
     defaults: "2026-08-30",
+    // Keep browser-based development checks from being dropped as bot traffic.
+    opt_out_useragent_filter: import.meta.env.DEV,
     logs: {
       serviceName: "doroboty-ai-case-web",
       environment: import.meta.env.MODE,
@@ -26,8 +38,14 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {posthogToken ? (
       <PostHogProvider client={posthog}>
-        <PostHogErrorBoundary>
-          <App />
+        <PostHogErrorBoundary
+          fallback={
+            <div role="alert" className="p-6">
+              Coś poszło nie tak. Odśwież stronę, aby spróbować ponownie.
+            </div>
+          }
+        >
+          <RenderErrorProbe />
         </PostHogErrorBoundary>
       </PostHogProvider>
     ) : (

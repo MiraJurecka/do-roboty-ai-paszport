@@ -31,3 +31,21 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+  upload-source-maps:
+    name: Upload production source maps
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: PostHog/setup-hog@v1
+      - run: npm run build
+      - run: hog error-tracking process ./dist --release-name doroboty-ai-case
