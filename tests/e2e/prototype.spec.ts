@@ -1,11 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { initialState } from "../../src/features/prototype/model";
-import { STORAGE_KEY } from "../../src/features/prototype/storage";
+import { passportCases } from "../../src/features/prototype/passport-data";
+import { parseState, STORAGE_KEY } from "../../src/features/prototype/storage";
 import { readFile } from "node:fs/promises";
 async function choose(page: Page, name: string) {
   await page.goto("/#/auth/sign-in");
   await page.getByRole("button", { name: `Wejdź jako ${name}`, exact: true }).click();
+  await expect(page).toHaveURL(/#\/app(?:\/oferty|\/case)?$/);
 }
 async function application(page: Page) {
   await choose(page, "Anna Kowalska");
@@ -18,6 +20,116 @@ async function application(page: Page) {
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Wyślij aplikację", exact: true }).click();
 }
+
+test("demo data boundary is visible on direct links and after choosing a person", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/app/profil");
+  const notice = page.getByRole("complementary", { name: "Informacja o prototypie" });
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("wyłącznie fikcyjne dane");
+  await expect(notice).toContainText("nie jest logowaniem ani ochroną danych");
+  await expect(notice).toContainText("eksport zawiera także notatki");
+  await expect(notice).toContainText("jednej karcie");
+  const person = page.getByRole("button", { name: "Wejdź jako Anna Kowalska", exact: true });
+  await person.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/app$/);
+  await page.goto("/#/app/profil");
+  await expect(notice).toBeVisible();
+  await expect(page.getByLabel("Imię i nazwisko")).toBeVisible();
+  await page.reload();
+  await expect(notice).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/aplikuj/ai-product-manager");
+  await expect(notice).toBeVisible();
+  await expect(page.getByLabel("Dlaczego pasujesz do tej roli?")).toBeVisible();
+  await page.goto("/#/app/settings");
+  await expect(notice).toBeVisible();
+  await expect(page.getByLabel("Importuj plik scenariusza")).toBeAttached();
+});
+
+test("a stale tab cannot overwrite a newer scenario and can export its rejected edit", async ({
+  page,
+  context,
+}) => {
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/profil");
+  const stale = await context.newPage();
+  await stale.goto("/#/app/profil");
+  await page.getByLabel("Imię i nazwisko").fill("Nowsza wersja");
+  await page.getByRole("button", { name: "Zapisz profil" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Profil został zapisany" }),
+  ).toBeVisible();
+  await stale.getByLabel("Nagłówek zawodowy").fill("Zmiana z drugiej karty");
+  await stale.getByRole("button", { name: "Zapisz profil" }).click();
+  await expect(stale.getByRole("alert")).toContainText("Inna karta zmieniła scenariusz");
+  await expect(stale.getByText("Profil został zapisany.")).toHaveCount(0);
+  await stale.getByRole("link", { name: "Ustawienia danych" }).click();
+  const downloadPromise = stale.waitForEvent("download");
+  await stale.getByRole("button", { name: "Eksportuj dane" }).click();
+  const download = await downloadPromise;
+  const exported = parseState(await readFile((await download.path())!, "utf8"));
+  expect(exported.people[0].headline).toBe("Zmiana z drugiej karty");
+  await stale.getByRole("button", { name: "Resetuj scenariusz" }).click();
+  await stale.getByRole("button", { name: "Resetuj", exact: true }).click();
+  await expect(stale.getByRole("alert")).toContainText("Inna karta zmieniła scenariusz");
+  await stale.reload();
+  await stale.goto("/#/app/profil");
+  await expect(stale.getByLabel("Imię i nazwisko")).toHaveValue("Nowsza wersja");
+  await expect(stale.getByLabel("Nagłówek zawodowy")).not.toHaveValue("Zmiana z drugiej karty");
+});
+
+test("simultaneous tab writes do not silently overwrite each other", async ({ page, context }) => {
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/profil");
+  const other = await context.newPage();
+  await other.goto("/#/app/profil");
+  await page.getByLabel("Imię i nazwisko").fill("Zmiana A");
+  await other.getByLabel("Imię i nazwisko").fill("Zmiana B");
+  await Promise.all([
+    page.getByRole("button", { name: "Zapisz profil" }).click(),
+    other.getByRole("button", { name: "Zapisz profil" }).click(),
+  ]);
+  await expect
+    .poll(
+      async () =>
+        (await page.getByRole("alert").count()) + (await other.getByRole("alert").count()),
+    )
+    .toBe(1);
+  await expect
+    .poll(
+      async () =>
+        (await page.getByText("Profil został zapisany.").count()) +
+        (await other.getByText("Profil został zapisany.").count()),
+    )
+    .toBe(1);
+  const winningName = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)!).people[0].name,
+    STORAGE_KEY,
+  );
+  expect(["Zmiana A", "Zmiana B"]).toContain(winningName);
+});
+
+test("missing Web Locks keeps edits in memory and explicitly offers export", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/profil");
+  await page.getByLabel("Imię i nazwisko").fill("Tylko w pamięci");
+  await page.getByRole("button", { name: "Zapisz profil" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Bezpieczny zapis" })).toContainText(
+    "Wyeksportuj zmiany",
+  );
+  await page.getByRole("link", { name: "Ustawienia danych" }).click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Eksportuj dane" }).click();
+  const download = await downloadPromise;
+  const exported = parseState(await readFile((await download.path())!, "utf8"));
+  expect(exported.people[0].name).toBe("Tylko w pamięci");
+  expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBeNull();
+});
 
 for (const [name, filename] of [
   ["Anna Kowalska", "anna-kowalska-cv-v1.pdf"],
@@ -147,6 +259,7 @@ test("published job → saved offer/draft → submitted application → employer
   await page.getByRole("button", { name: "W przeglądzie", exact: true }).click();
   for (const label of ["Zaproszenie na rozmowę", "Pierwsza rozmowa odbyta", "Kolejny etap"])
     await page.getByRole("button", { name: label, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Zatrudnienie", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Zatrudnienie", exact: true })).toBeVisible();
   await choose(page, "Anna Kowalska");
@@ -175,6 +288,7 @@ test("candidate withdrawal is confirmed and terminal", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Wycofaj aplikację", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Wycofaj aplikację", exact: true }).click();
   await page.getByRole("button", { name: "Potwierdź wycofanie", exact: true }).click();
+  await expect(page.locator(".record-stage")).toHaveText("Wycofana");
   await page.reload();
   await expect(page.locator(".record-stage")).toHaveText("Wycofana");
 });
@@ -219,12 +333,128 @@ test("invalid import preserves state, valid import replaces state, reset asks fo
   await expect(page.getByText("Zaimportowana Anna", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Resetuj scenariusz", exact: true }).click();
   await page.getByRole("button", { name: "Resetuj", exact: true }).click();
-  expect(
-    await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key)!).activePersonId,
-      STORAGE_KEY,
-    ),
-  ).toBe(null);
+  await expect
+    .poll(() =>
+      page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).activePersonId, STORAGE_KEY),
+    )
+    .toBe(null);
+});
+test("v1 storage is migrated to v2 without dropping Passport data", async ({ page }) => {
+  const legacy: Record<string, unknown> = JSON.parse(JSON.stringify(initialState()));
+  legacy.version = 1;
+  legacy.passports = { "candidate-anna": passportCases[0].initial };
+  legacy.passportDecisions = [
+    {
+      id: "rollback-drill-decision",
+      path: "build",
+      variant: "passport",
+      choice: "passport-1",
+      reason: "Dane potwierdziły umiejętności.",
+      gap: "",
+      seconds: 42,
+      ease: 5,
+      satisfaction: 4,
+    },
+  ];
+  await page.goto("/");
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+    key: STORAGE_KEY,
+    value: JSON.stringify(legacy),
+  });
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).version, STORAGE_KEY))
+    .toBe(2);
+  const migrated = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)!),
+    STORAGE_KEY,
+  );
+  expect(migrated.passports["candidate-anna"]).toEqual(passportCases[0].initial);
+  expect(migrated.passportDecisions[0].id).toBe("rollback-drill-decision");
+});
+test("failed v1 migration warns and keeps Passport data exportable", async ({ page }) => {
+  const legacy: Record<string, unknown> = JSON.parse(JSON.stringify(initialState()));
+  legacy.version = 1;
+  legacy.passports = { "candidate-anna": passportCases[0].initial };
+  await page.goto("/");
+  const raw = JSON.stringify(legacy);
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+    key: STORAGE_KEY,
+    value: raw,
+  });
+  await page.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
+  await page.reload();
+  await expect(page.getByRole("status")).toContainText("Nie uruchamiaj starszej wersji");
+  expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe(raw);
+  await page.goto("/#/app/settings");
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Eksportuj dane" }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  if (!path) throw new Error("The scenario export did not produce a file.");
+  const exported = parseState(await readFile(path, "utf8"));
+  expect(exported.passports["candidate-anna"]).toEqual(passportCases[0].initial);
+});
+test("the public app works with the Vercel same-origin Content Security Policy", async ({
+  page,
+}) => {
+  const config = JSON.parse(
+    await readFile(new URL("../../vercel.json", import.meta.url), "utf8"),
+  ) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> };
+  const csp = config.headers
+    .flatMap((rule) => rule.headers)
+    .find((header) => {
+      return header.key === "Content-Security-Policy";
+    })?.value;
+  if (!csp) throw new Error("Vercel Content-Security-Policy header is missing.");
+
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() !== "document") {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "content-security-policy": csp },
+    });
+  });
+  await page.goto("/#/oferty");
+  await expect(page.locator("[data-company-logo]").first()).toBeVisible();
+});
+test("unsafe imported logo paths are rejected and external requests are blocked", async ({
+  page,
+}) => {
+  const externalRequests: string[] = [];
+  const appOrigin = new URL("http://127.0.0.1:3106").origin;
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== appOrigin) {
+      externalRequests.push(url.href);
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/settings");
+  for (const logoUrl of [
+    "/\\attacker.example/logo.png",
+    "/logos/../private.png",
+    "/logos/%2e%2e/private.png",
+  ]) {
+    const unsafe = initialState();
+    unsafe.companies[0].logoUrl = logoUrl;
+    await page.getByLabel("Importuj plik scenariusza").setInputFiles({
+      name: "unsafe-logo.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(unsafe)),
+    });
+    await page.getByRole("button", { name: "Importuj", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("Nieprawidłowy plik");
+  }
+  await page.goto("/#/oferty");
+  expect(externalRequests).toEqual([]);
 });
 test("unreadable save stays untouched while the user works in memory", async ({ page }) => {
   await page.goto("/");
@@ -296,6 +526,9 @@ test("mobile navigation, light-only appearance and keyboard person selection", a
 test("core screens have no serious accessibility violations", async ({ page }) => {
   await page.goto("/#/oferty");
   let results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations).toEqual([]);
+  await page.goto("/#/auth/sign-in?audience=candidate");
+  results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations).toEqual([]);
   await choose(page, "Anna Kowalska");
   await page.goto("/#/app/profil");
@@ -460,6 +693,7 @@ test("legacy dark preference keeps scenario data and renders the light interface
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(244, 244, 240)");
   await page.getByRole("button", { name: "Zapisz profil", exact: true }).click();
+  await expect(page.getByText("Profil został zapisany.")).toBeVisible();
   expect(
     await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).theme, STORAGE_KEY),
   ).toBeUndefined();
@@ -491,14 +725,12 @@ test("Poster People offer keeps desktop conditions/actions and places them befor
   expect(applyBox!.x).toBeGreaterThan(descriptionBox!.x + descriptionBox!.width);
   await page.screenshot({ path: "artifacts/original-job-layout-desktop.png", fullPage: true });
   const nav = page.getByRole("navigation", { name: "Główna nawigacja" });
-  await expect(nav.getByRole("link", { name: "Aplikacje", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Profil", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect((await facts.boundingBox())!.y).toBeLessThan((await description.boundingBox())!.y);
   await page.screenshot({ path: "artifacts/original-job-layout-mobile.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await nav.getByRole("link", { name: "Dla firm", exact: true }).click();
+  await nav.getByRole("link", { name: "Strefa pracodawcy", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Karolina Wiśniewska", exact: true }),
   ).toBeVisible();
@@ -830,6 +1062,9 @@ for (const width of [1280, 390]) {
       /^\.?\/cv\/anna-kowalska-cv-v1\.pdf$/,
     );
     await form.getByRole("button", { name: "Zapisz szkic", exact: true }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Szkic został zapisany" }),
+    ).toBeVisible();
     await page.reload();
     await expect(answer).toHaveValue(text);
     await expect(form.getByRole("checkbox")).not.toBeChecked();

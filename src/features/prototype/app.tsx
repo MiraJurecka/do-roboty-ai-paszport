@@ -17,6 +17,7 @@ import {
 import { EmployerJobs, EmployerJobEditor, CompanyEditor } from "./employer";
 import { SettingsPage, PrivacyPage } from "./settings";
 import { CasePage } from "./case";
+import { CandidatePassport, RecruiterPassport, PassportAdmin } from "./passport";
 function AppRoutes() {
   return (
     <Routes>
@@ -142,6 +143,30 @@ function AppRoutes() {
           }
         />
         <Route path="app/settings" element={<SettingsPage />} />
+        <Route
+          path="app/paszport"
+          element={
+            <RequireRole role="candidate">
+              <CandidatePassport />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="app/porownanie"
+          element={
+            <RequireRole role="employer">
+              <RecruiterPassport />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="app/wyniki-paszportu"
+          element={
+            <RequireRole role="operator">
+              <PassportAdmin />
+            </RequireRole>
+          }
+        />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

@@ -29,9 +29,50 @@ export const generatedCompanyLogos: Readonly<Record<string, string>> = {
   "demo-punkt-solutions": "/company-logos/demo-punkt-solutions-v1.png",
 };
 
+function hasUnsafeLogoCharacters(value: string) {
+  return (
+    value.includes("\\") ||
+    /[?#:]/.test(value) ||
+    [...value].some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 0x20 || code === 0x7f;
+    })
+  );
+}
+
+export function isSafeLocalLogoPath(path: string) {
+  if (!path.startsWith("/") || path.startsWith("//") || hasUnsafeLogoCharacters(path)) return false;
+
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return false;
+  }
+  if (
+    decoded.startsWith("//") ||
+    hasUnsafeLogoCharacters(decoded) ||
+    decoded
+      .slice(1)
+      .split("/")
+      .some((segment) => segment === "." || segment === "..")
+  )
+    return false;
+  return true;
+}
+
+export function resolveLocalLogoUrl(path: string, baseUrl: string, pageUrl: string) {
+  if (!isSafeLocalLogoPath(path)) return undefined;
+  const page = new URL(pageUrl);
+  const base = new URL(baseUrl, page);
+  if (base.origin !== page.origin) return undefined;
+  const resolved = new URL(path.slice(1), base);
+  return resolved.origin === page.origin ? resolved.href : undefined;
+}
+
 export function companyLogoUrl(company: Pick<Company, "slug" | "logoUrl">) {
   const custom = company.logoUrl?.trim();
-  if (custom && /^\/(?!\/)/.test(custom)) return custom;
+  if (custom && isSafeLocalLogoPath(custom)) return custom;
   return Object.hasOwn(generatedCompanyLogos, company.slug)
     ? generatedCompanyLogos[company.slug]
     : undefined;

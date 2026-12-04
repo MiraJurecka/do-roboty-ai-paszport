@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import {
   Menu,
   ArrowUpRight,
-  LogOut,
   X,
   BriefcaseBusiness,
   UserRound,
@@ -19,11 +18,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { currentPerson } from "./model";
 import { usePrototype } from "./store";
 import { cn } from "@/lib/utils";
-const navigation = [
-  { to: "/oferty", label: "Oferty" },
-  { to: "/metodologia", label: "Metodologia" },
-  { to: "/auth/sign-in?audience=employer&next=/app/oferty", label: "Dla firm" },
-];
+const publicRoleEntries = [
+  { role: "candidate", label: "Strefa kandydata", workspace: "/app" },
+  { role: "employer", label: "Strefa pracodawcy", workspace: "/app/oferty" },
+] as const;
+const activeRoleText = "rounded-[10px] bg-[var(--gui-color-1)] px-2 text-foreground";
 
 export function Notice({ children }: { children: ReactNode }) {
   return (
@@ -59,17 +58,22 @@ const candidateNav = [
   ["/app/profil", "Profil", UserRound],
   ["/app/zapisane", "Zapisane oferty", Bookmark],
   ["/app/aplikacje", "Moje aplikacje", FileText],
+  ["/app/paszport", "Paszport", FileText],
 ] as const;
 const employerNav = [
   ["/app", "Przegląd", LayoutDashboard],
   ["/app/oferty", "Moje oferty", BriefcaseBusiness],
   ["/app/kandydaci", "Kandydaci", Users],
+  ["/app/porownanie", "Porównaj zgłoszenia", Users],
   ["/app/organizacja", "Organizacja", Building2],
 ] as const;
 export function Shell() {
   const { state, issue, error, clearError } = usePrototype();
   const person = currentPerson(state);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const audience = pathname.startsWith("/auth/")
+    ? new URLSearchParams(search).get("audience")
+    : null;
   const workspace = pathname.startsWith("/app") && person;
   const [menuAt, setMenuAt] = useState<string | null>(null);
   const main = useRef<HTMLElement>(null);
@@ -86,10 +90,21 @@ export function Shell() {
     person?.role === "employer"
       ? employerNav
       : person?.role === "operator"
-        ? [["/app/case", "Materiały case study", FileText] as const]
+        ? ([
+            ["/app/case", "Materiały case study", FileText],
+            ["/app/wyniki-paszportu", "Wyniki Paszportu", LayoutDashboard],
+          ] as const)
         : candidateNav;
   const content = (
     <>
+      <div className={workspace ? undefined : "mx-auto max-w-[1280px] px-5 pt-4 lg:px-8"}>
+        <aside aria-label="Informacja o prototypie" className="prototype-notice">
+          To prototyp do ćwiczeń. Wpisuj wyłącznie fikcyjne dane — bez prawdziwych danych osobowych
+          i poufnych informacji. Wybór osoby nie jest logowaniem ani ochroną danych. Scenariusz może
+          być zapisany w tej przeglądarce; eksport zawiera także notatki. Edytuj scenariusz w jednej
+          karcie, aby uniknąć konfliktów zapisu.
+        </aside>
+      </div>
       <>
         {issue && (
           <Notice>
@@ -188,7 +203,7 @@ export function Shell() {
           </aside>
           <div className="workspace">
             <div className="topbar">
-              <span>
+              <span className={person.role !== "operator" ? activeRoleText : undefined}>
                 {person.role === "candidate"
                   ? "Strefa kandydata"
                   : person.role === "employer"
@@ -205,7 +220,7 @@ export function Shell() {
       ) : (
         <>
           <header className="bg-background/95 shadow-[var(--gui-divider-bottom-shadow)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
-            <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-4 px-5 lg:px-8">
+            <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-center gap-3 px-5 py-3 md:flex-row md:justify-between lg:px-8">
               <Link
                 className="flex items-center gap-2.5 text-base font-semibold tracking-[var(--gui-tracking-s)]"
                 to="/"
@@ -214,68 +229,22 @@ export function Shell() {
                 <BrandMark />
                 <span>DoRoboty.ai</span>
               </Link>
-              <nav aria-label="Główna nawigacja" className="flex items-center gap-2 sm:gap-5">
-                {navigation.map((item) => (
+              <nav aria-label="Główna nawigacja" className="flex flex-wrap justify-center gap-x-4">
+                {publicRoleEntries.map(({ role, label, workspace }) => (
                   <Link
-                    key={item.to}
-                    className="hidden text-sm font-medium text-muted-foreground transition-colors hover:text-foreground md:inline"
-                    to={item.to}
+                    key={role}
+                    to={person?.role === role ? workspace : `/auth/sign-in?audience=${role}`}
+                    aria-current={audience === role ? "true" : undefined}
+                    className={cn(
+                      "inline-flex min-h-9 items-center text-sm font-semibold underline-offset-4 [--control-hover-bg:transparent] focus-visible:underline",
+                      audience === role
+                        ? `${activeRoleText} [--control-hover-bg:var(--gui-color-1)] [--control-hover-text:var(--foreground)]`
+                        : "text-foreground [--control-hover-text:var(--foreground)]",
+                    )}
                   >
-                    {item.label}
+                    {label}
                   </Link>
                 ))}
-                {person ? (
-                  <div className="flex items-center gap-[var(--gui-space-xs)] sm:gap-[var(--gui-space-m)]">
-                    {person.role === "candidate" && (
-                      <>
-                        <Link
-                          className="hidden text-sm font-medium text-muted-foreground md:inline"
-                          to="/app/aplikacje"
-                        >
-                          Aplikacje
-                        </Link>
-                        <Link
-                          className="hidden text-sm font-medium text-muted-foreground md:inline"
-                          to="/app/profil"
-                        >
-                          Profil
-                        </Link>
-                      </>
-                    )}
-                    <Link
-                      to="/app"
-                      className={cn(
-                        buttonVariants({ variant: "outline", size: "lg" }),
-                        "text-sm font-medium max-sm:min-h-10 max-sm:px-[var(--gui-space-xs)] max-sm:text-sm",
-                      )}
-                    >
-                      Moje konto
-                    </Link>
-                    <Link
-                      className={cn(
-                        buttonVariants({ variant: "ghost", size: "icon" }),
-                        "hidden md:inline-flex",
-                      )}
-                      to="/auth/sign-in"
-                      aria-label="Zmień osobę"
-                      title="Zmień osobę"
-                    >
-                      <LogOut aria-hidden="true" />
-                    </Link>
-                  </div>
-                ) : (
-                  <>
-                    <Link
-                      to="/auth/sign-in?audience=candidate"
-                      className={cn(
-                        buttonVariants({ variant: "outline", size: "lg" }),
-                        "text-sm font-medium max-sm:min-h-10 max-sm:px-[var(--gui-space-xs)] max-sm:text-sm",
-                      )}
-                    >
-                      Wybierz osobę
-                    </Link>
-                  </>
-                )}
               </nav>
             </div>
           </header>

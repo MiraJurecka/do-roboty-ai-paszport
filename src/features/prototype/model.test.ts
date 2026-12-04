@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialState, transition, stateSchema, type State } from "./model";
+import { resolveLocalLogoUrl } from "@/features/jobs/company-logos";
 const time = "2026-11-03T10:00:00.000Z";
 function as(state: State, id: string) {
   return transition(state, { type: "select_person", id });
@@ -124,6 +125,35 @@ describe("coherent browser scenario", () => {
     const unknown = initialState();
     unknown.jobs[0].companyId = "missing";
     expect(stateSchema.safeParse(unknown).success).toBe(false);
+  });
+  it("accepts only bounded same-origin logo paths", () => {
+    const valid = initialState();
+    valid.companies[0].logoUrl = "/company-logos/local-logo.png";
+    expect(stateSchema.safeParse(valid).success).toBe(true);
+
+    for (const logoUrl of [
+      "//attacker.example/logo.png",
+      "/\\attacker.example/logo.png",
+      "/logos/../private.png",
+      "/logos/%2e%2e/private.png",
+      "/logos/%5c%5cattacker.example/logo.png",
+      "https://attacker.example/logo.png",
+    ]) {
+      const state = initialState();
+      state.companies[0].logoUrl = logoUrl;
+      expect(stateSchema.safeParse(state).success).toBe(false);
+    }
+
+    expect(
+      resolveLocalLogoUrl("/company-logos/local-logo.png", "./", "https://demo.example/#/oferty"),
+    ).toBe("https://demo.example/company-logos/local-logo.png");
+    expect(
+      resolveLocalLogoUrl(
+        "/company-logos/local-logo.png",
+        "https://cdn.example/",
+        "https://demo.example/",
+      ),
+    ).toBeUndefined();
   });
   it("only publishes own-company jobs and keeps submitted job snapshots unchanged", () => {
     const state = as(submitted(), "employer-brightlabs");

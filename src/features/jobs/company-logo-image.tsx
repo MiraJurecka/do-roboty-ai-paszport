@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { resolveLocalLogoUrl } from "./company-logos";
 
 export function CompanyLogoImage({
   src,
@@ -13,10 +14,12 @@ export function CompanyLogoImage({
 }) {
   const [failedSrc, setFailedSrc] = useState<string>();
   if (failedSrc === src) return initials;
+  const resolvedSrc = resolveLocalLogoUrl(src, import.meta.env.BASE_URL, window.location.href);
+  if (!resolvedSrc) return initials;
 
   return (
     <img
-      src={`${import.meta.env.BASE_URL}${src.replace(/^\//, "")}`}
+      src={resolvedSrc}
       alt=""
       width={dimension}
       height={dimension}

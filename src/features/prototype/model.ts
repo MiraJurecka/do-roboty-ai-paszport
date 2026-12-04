@@ -2,6 +2,15 @@ import { z } from "zod";
 import marketplace from "./data/marketplace.json" with { type: "json" };
 import people from "./data/people.json" with { type: "json" };
 import type { JobWithCompany } from "@/features/jobs/types";
+import { isSafeLocalLogoPath } from "@/features/jobs/company-logos";
+import {
+  decisionSchema,
+  passportCases,
+  passportRecordSchema,
+  passportSchema,
+  type Passport,
+  type PassportDecision,
+} from "./passport-data";
 
 const id = z
   .string()
@@ -20,10 +29,7 @@ const companySchema = z.object({
   websiteUrl: z.string().max(500),
   location: shortText,
   sizeLabel: shortText,
-  logoUrl: z
-    .string()
-    .regex(/^\/(?!\/)/)
-    .optional(),
+  logoUrl: z.string().max(500).refine(isSafeLocalLogoPath).optional(),
 });
 export const jobSchema = z
   .object({
@@ -130,74 +136,101 @@ const draftSchema = z.object({
   generated: text,
   answer: text,
 });
-export const stateSchema = z
+const stateContentSchema = z.object({
+  activePersonId: id.nullable(),
+  companies: z.array(companySchema).min(1).max(200),
+  jobs: z.array(jobSchema).min(1).max(1000),
+  people: z.array(personSchema).min(1).max(100),
+  applications: z.array(applicationSchema).max(2000),
+  saved: z.array(z.object({ candidateId: id, jobId: id })).max(5000),
+  drafts: z.array(draftSchema).max(1000),
+});
+function validateState(s: z.infer<typeof stateContentSchema>, ctx: z.RefinementCtx) {
+  const problem = (message: string) => ctx.addIssue({ code: "custom", message });
+  for (const list of [s.companies, s.jobs, s.people, s.applications]) {
+    if (new Set(list.map((x) => x.id)).size !== list.length) problem("Duplicate identifiers");
+  }
+  if (
+    new Set(s.jobs.map((x) => x.slug)).size !== s.jobs.length ||
+    new Set(s.companies.map((x) => x.slug)).size !== s.companies.length
+  )
+    problem("Duplicate slugs");
+  const companyIds = new Set(s.companies.map((x) => x.id));
+  const jobs = new Map(s.jobs.map((x) => [x.id, x]));
+  const candidates = new Set(s.people.filter((x) => x.role === "candidate").map((x) => x.id));
+  if (s.activePersonId !== null && !s.people.some((x) => x.id === s.activePersonId))
+    problem("Unknown active person");
+  for (const p of s.people)
+    if (p.role === "employer" && (!p.companyId || !companyIds.has(p.companyId)))
+      problem("Unknown employer company");
+  for (const j of s.jobs) if (!companyIds.has(j.companyId)) problem("Unknown job company");
+  const keys = new Set<string>();
+  for (const a of s.applications) {
+    const key = `${a.candidateId}:${a.jobId}`;
+    if (
+      !candidates.has(a.candidateId) ||
+      jobs.get(a.jobId)?.companyId !== a.companyId ||
+      keys.has(key)
+    )
+      problem("Invalid application reference");
+    keys.add(key);
+    if (a.events[0]?.stage !== "submitted" || a.events.at(-1)?.stage !== a.stage)
+      problem("Invalid application history");
+    for (let i = 1; i < a.events.length; i++) {
+      const before = a.events[i - 1];
+      const after = a.events[i];
+      if (!(
+        nextStages[before.stage].includes(after.stage) ||
+        (after.stage === "withdrawn" && !["hired", "rejected", "withdrawn"].includes(before.stage))
+      ))
+        problem("Invalid stage transition");
+      if (after.at < before.at) problem("Invalid event order");
+    }
+  }
+  for (const list of [s.saved, s.drafts]) {
+    const pairs = new Set<string>();
+    for (const item of list) {
+      const key = `${item.candidateId}:${item.jobId}`;
+      if (!candidates.has(item.candidateId) || !jobs.has(item.jobId) || pairs.has(key))
+        problem("Invalid candidate/job reference");
+      pairs.add(key);
+    }
+  }
+}
+const passportStateSchema = {
+  passports: z.record(id, passportSchema),
+  passportDecisions: z.array(passportRecordSchema).max(2000),
+};
+export const stateSchemaV1 = z
   .object({
     version: z.literal(1),
-    activePersonId: id.nullable(),
-    companies: z.array(companySchema).min(1).max(200),
-    jobs: z.array(jobSchema).min(1).max(1000),
-    people: z.array(personSchema).min(1).max(100),
-    applications: z.array(applicationSchema).max(2000),
-    saved: z.array(z.object({ candidateId: id, jobId: id })).max(5000),
-    drafts: z.array(draftSchema).max(1000),
+    ...stateContentSchema.shape,
+    passports: passportStateSchema.passports.optional(),
+    passportDecisions: passportStateSchema.passportDecisions.optional(),
   })
-  .superRefine((s, ctx) => {
-    const problem = (message: string) => ctx.addIssue({ code: "custom", message });
-    for (const list of [s.companies, s.jobs, s.people, s.applications]) {
-      if (new Set(list.map((x) => x.id)).size !== list.length) problem("Duplicate identifiers");
-    }
-    if (
-      new Set(s.jobs.map((x) => x.slug)).size !== s.jobs.length ||
-      new Set(s.companies.map((x) => x.slug)).size !== s.companies.length
-    )
-      problem("Duplicate slugs");
-    const companyIds = new Set(s.companies.map((x) => x.id));
-    const jobs = new Map(s.jobs.map((x) => [x.id, x]));
-    const candidates = new Set(s.people.filter((x) => x.role === "candidate").map((x) => x.id));
-    if (s.activePersonId !== null && !s.people.some((x) => x.id === s.activePersonId))
-      problem("Unknown active person");
-    for (const p of s.people)
-      if (p.role === "employer" && (!p.companyId || !companyIds.has(p.companyId)))
-        problem("Unknown employer company");
-    for (const j of s.jobs) if (!companyIds.has(j.companyId)) problem("Unknown job company");
-    const keys = new Set<string>();
-    for (const a of s.applications) {
-      const key = `${a.candidateId}:${a.jobId}`;
-      if (
-        !candidates.has(a.candidateId) ||
-        jobs.get(a.jobId)?.companyId !== a.companyId ||
-        keys.has(key)
-      )
-        problem("Invalid application reference");
-      keys.add(key);
-      if (a.events[0]?.stage !== "submitted" || a.events.at(-1)?.stage !== a.stage)
-        problem("Invalid application history");
-      for (let i = 1; i < a.events.length; i++) {
-        const before = a.events[i - 1];
-        const after = a.events[i];
-        if (!(
-          nextStages[before.stage].includes(after.stage) ||
-          (after.stage === "withdrawn" &&
-            !["hired", "rejected", "withdrawn"].includes(before.stage))
-        ))
-          problem("Invalid stage transition");
-        if (after.at < before.at) problem("Invalid event order");
-      }
-    }
-    for (const list of [s.saved, s.drafts]) {
-      const pairs = new Set<string>();
-      for (const item of list) {
-        const key = `${item.candidateId}:${item.jobId}`;
-        if (!candidates.has(item.candidateId) || !jobs.has(item.jobId) || pairs.has(key))
-          problem("Invalid candidate/job reference");
-        pairs.add(key);
-      }
-    }
-  });
+  .superRefine(validateState);
+export const stateSchema = z
+  .object({
+    version: z.literal(2),
+    ...stateContentSchema.shape,
+    ...passportStateSchema,
+  })
+  .superRefine(validateState);
 export type State = z.infer<typeof stateSchema>;
 export type Person = State["people"][number];
 export type Application = State["applications"][number];
+export function migrateV1State(value: unknown): State {
+  const legacy = stateSchemaV1.parse(value);
+  return stateSchema.parse({
+    ...legacy,
+    version: 2,
+    passports: legacy.passports ?? {},
+    passportDecisions: legacy.passportDecisions ?? [],
+  });
+}
 export type Action =
+  | { type: "passport_save"; caseId: string; value: Passport }
+  | { type: "passport_decision"; value: PassportDecision }
   | { type: "select_person"; id: string | null }
   | { type: "profile"; value: z.infer<typeof profileSchema> }
   | { type: "toggle_saved"; jobId: string }
@@ -217,13 +250,15 @@ export type Action =
 
 export function initialState(): State {
   const state = stateSchema.parse({
-    version: 1,
+    version: 2,
     activePersonId: null,
     ...marketplace,
     people,
     applications: [],
     saved: [],
     drafts: [],
+    passports: {},
+    passportDecisions: [],
   });
   const bob = state.people.find((x) => x.id === "candidate-marek")!;
   const job = state.jobs[0];
@@ -274,7 +309,25 @@ export function transition(
     if (person?.role !== "employer") return fail("Wybierz profil pracodawcy.");
     return person;
   };
-  if (action.type === "select_person") {
+  if (action.type === "passport_save") {
+    candidate();
+    if (!passportCases.some((item) => item.id === action.caseId)) fail("Nie znaleziono przykładu.");
+    const value = passportSchema.parse(action.value);
+    if (value.shared && (!value.contribution || !value.outcome))
+      fail("Przed udostępnieniem opisz własny wkład i rezultat.");
+    s.passports[action.caseId] = value;
+  } else if (action.type === "passport_decision") {
+    employer();
+    const value = decisionSchema.parse(action.value);
+    if (
+      value.variant === "passport" &&
+      passportCases.some(
+        (item) => item.path === value.path && !(s.passports[item.id] ?? item.initial).shared,
+      )
+    )
+      fail("Do porównania potrzebne są dwa udostępnione Paszporty.");
+    s.passportDecisions.push({ ...value, id: newId });
+  } else if (action.type === "select_person") {
     if (action.id !== null && !s.people.some((x) => x.id === action.id))
       fail("Nie znaleziono osoby.");
     s.activePersonId = action.id;
