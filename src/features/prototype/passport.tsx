@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { usePostHog } from "@posthog/react";
 import { Link, useSearchParams } from "react-router";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -354,6 +355,7 @@ export function CandidatePassport() {
 
 function PassportEditor({ id }: { id: string }) {
   const { state, run } = usePrototype();
+  const posthog = usePostHog();
   const item = passportCases.find((candidate) => candidate.id === id)!;
   const savedPassport = state.passports[id] ?? item.initial;
   const [value, setValue] = useState(savedPassport);
@@ -386,6 +388,8 @@ function PassportEditor({ id }: { id: string }) {
         value: { ...(shared ? value : savedPassport), shared },
       })
     ) {
+      if (shared) posthog?.capture("passport_shared", { path: item.path });
+      else posthog?.capture("passport_unshared", { path: item.path });
       setConfirmation(
         shared
           ? "Zapisano. Rekruter widzi Paszport w tej przeglądarce."
@@ -556,6 +560,7 @@ function Comparison({
   variant: "standard" | "passport";
 }) {
   const { state, run } = usePrototype();
+  const posthog = usePostHog();
   const pair = passportCases
     .filter((item) => item.path === path)
     .map((item) => ({ ...item, passport: state.passports[item.id] ?? item.initial }));
@@ -596,7 +601,17 @@ function Comparison({
       return;
     }
     setError("");
-    if (await run({ type: "passport_decision", value: parsed.data })) setSaved(true);
+    if (await run({ type: "passport_decision", value: parsed.data })) {
+      posthog?.capture("passport_decision_saved", {
+        path: parsed.data.path,
+        variant: parsed.data.variant,
+        choice: parsed.data.choice,
+        decision_seconds: Math.round(parsed.data.seconds),
+        ease: parsed.data.ease,
+        satisfaction: parsed.data.satisfaction,
+      });
+      setSaved(true);
+    }
   }
   return (
     <>

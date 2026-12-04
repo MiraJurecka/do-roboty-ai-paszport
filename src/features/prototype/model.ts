@@ -290,6 +290,13 @@ export function publishedJobs(state: State): JobWithCompany[] {
 export function currentPerson(state: State) {
   return state.people.find((x) => x.id === state.activePersonId);
 }
+export function personProperties(person: Person) {
+  return {
+    name: person.name,
+    role: person.role,
+    ...(person.companyId ? { company_id: person.companyId } : {}),
+  };
+}
 export function transition(
   state: State,
   action: Action,

@@ -1,5 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { initialState, transition, type Action, type State } from "./model";
+import { usePostHog } from "@posthog/react";
+import {
+  currentPerson,
+  initialState,
+  personProperties,
+  transition,
+  type Action,
+  type State,
+} from "./model";
 import {
   parseState,
   readState,
@@ -174,7 +182,23 @@ type Store = ReturnType<typeof useStore>;
 const Context = createContext<Store | null>(null);
 export function PrototypeProvider({ children }: { children: ReactNode }) {
   const store = useStore();
-  return <Context.Provider value={store}>{children}</Context.Provider>;
+  const posthog = usePostHog();
+  const restoredPerson = useRef(currentPerson(store.state));
+  const restoredIdentityReported = useRef(false);
+
+  useEffect(() => {
+    if (!posthog || restoredIdentityReported.current || !restoredPerson.current) return;
+    posthog.identify(restoredPerson.current.id, personProperties(restoredPerson.current));
+    restoredIdentityReported.current = true;
+  }, [posthog]);
+
+  const reset = async () => {
+    const resetSucceeded = await store.reset();
+    if (resetSucceeded) posthog?.reset();
+    return resetSucceeded;
+  };
+
+  return <Context.Provider value={{ ...store, reset }}>{children}</Context.Provider>;
 }
 export function usePrototype() {
   const store = useContext(Context);

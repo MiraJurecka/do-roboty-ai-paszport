@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { usePostHog } from "@posthog/react";
 import { Button } from "@/components/ui/button";
 import { ApplicationRecord } from "./application-record";
 import type { Application } from "./model";
@@ -6,6 +7,7 @@ import { usePrototype } from "./store";
 
 export function CandidateApplication({ application }: { application: Application }) {
   const { state, run } = usePrototype();
+  const posthog = usePostHog();
   const [confirming, setConfirming] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const statusRef = useRef<HTMLSpanElement>(null);
@@ -46,6 +48,7 @@ export function CandidateApplication({ application }: { application: Application
                   onClick={async () => {
                     focusAfter.current = "status";
                     if (await run({ type: "withdraw", applicationId: application.id })) {
+                      posthog?.capture("application_withdrawn");
                       setConfirming(false);
                       setAnnouncement("Aplikacja została wycofana.");
                     } else focusAfter.current = null;
