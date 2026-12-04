@@ -34,11 +34,14 @@ jobs:
   upload-source-maps:
     name: Upload production source maps
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
+    env:
+      HOG_HOST: https://eu.i.posthog.com
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
