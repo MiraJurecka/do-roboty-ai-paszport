@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ApplicationRecord } from "./application-record";
-import type { Application } from "./model";
+import { companyVariant, type Application } from "./model";
 import { usePrototype } from "./store";
+import { CandidateNextStageBox, CandidatePassportTabContent, VariantBadge } from "./ab-simulation";
 import posthog from "posthog-js";
 
 const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
@@ -16,6 +17,7 @@ export function CandidateApplication({ application }: { application: Application
   const confirmRef = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<"status" | "trigger" | "confirm" | null>(null);
   const company = state.companies.find((item) => item.id === application.companyId);
+  const variant = companyVariant(state, application.companyId);
   const terminal = ["withdrawn", "rejected", "hired"].includes(application.stage);
 
   useLayoutEffect(() => {
@@ -32,6 +34,18 @@ export function CandidateApplication({ application }: { application: Application
         audience="candidate"
         history={application.events.map(({ stage, at }) => ({ stage, at }))}
         statusRef={statusRef}
+        headerBadge={variant === "B" ? <VariantBadge variant="B" /> : undefined}
+        extraSections={
+          variant === "B"
+            ? [
+                {
+                  value: "passport",
+                  label: "Paszport",
+                  content: <CandidatePassportTabContent application={application} />,
+                },
+              ]
+            : []
+        }
         footer={
           terminal ? (
             <p className="record-caption">
@@ -88,7 +102,9 @@ export function CandidateApplication({ application }: { application: Application
             </div>
           )
         }
-      />
+      >
+        <CandidateNextStageBox application={application} />
+      </ApplicationRecord>
       <p role="status" className="sr-only">
         {announcement}
       </p>

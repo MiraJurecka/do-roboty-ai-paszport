@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { initialState, transition, stateSchema, type State } from "./model";
+import {
+  companyVariant,
+  computeAbMetrics,
+  initialState,
+  isCredibleContinuation,
+  transition,
+  stateSchema,
+  type State,
+} from "./model";
 import { resolveLocalLogoUrl } from "@/features/jobs/company-logos";
 const time = "2026-11-03T10:00:00.000Z";
 function as(state: State, id: string) {
@@ -167,5 +175,118 @@ describe("coherent browser scenario", () => {
     expect(() =>
       transition(state, { type: "publish", job: { ...updated, salaryMin: 500, salaryMax: 1 } }),
     ).toThrow();
+  });
+  it("isolates per-application Passports to variant B and tracks credible continuations", () => {
+    let s = as(submitted(), "candidate-anna");
+    const bApp = s.applications.find((item) => item.id === "application-anna")!;
+    expect(companyVariant(s, bApp.companyId)).toBe("B");
+    s = transition(s, {
+      type: "app_passport_save",
+      applicationId: bApp.id,
+      value: {
+        context: "Kontekst",
+        contribution: "Własne działanie",
+        outcome: "Rezultat -30%",
+        evidence: "Porównanie logów",
+        impact: [4, 2, 4, 3, 4],
+        shared: true,
+        storyChoices: {},
+      },
+    });
+    const northstarJob = s.jobs.find((job) => companyVariant(s, job.companyId) === "A")!;
+    s = transition(
+      s,
+      {
+        type: "submit",
+        jobId: northstarJob.id,
+        notes: "",
+        generated: "",
+        answer: "Zwykła odpowiedź do firmy kontrolnej w wariancie A.",
+        consent: true,
+      },
+      time,
+      "application-anna-a",
+    );
+    expect(() =>
+      transition(s, {
+        type: "app_passport_save",
+        applicationId: "application-anna-a",
+        value: s.abExperiment!.applicationPassports[bApp.id],
+      }),
+    ).toThrow("wariancie B");
+
+    s = as(s, "employer-brightlabs");
+    for (const stage of ["reviewed", "interview_invited", "first_conversation_held"] as const) {
+      s = transition(s, { type: "stage", applicationId: bApp.id, stage, note: "" }, time);
+    }
+    s = transition(
+      s,
+      {
+        type: "ab_stage_reason",
+        applicationId: bApp.id,
+        stage: "continued",
+        note: "Idziemy dalej",
+        reasons: ["autonomy", "outcome"],
+        fragment: "Samodzielny zakres",
+      },
+      "2026-11-05T10:00:00.000Z",
+    );
+    expect(
+      isCredibleContinuation(
+        s,
+        s.applications.find((x) => x.id === bApp.id)!,
+      ),
+    ).toBe(false);
+
+    s = transition(
+      s,
+      {
+        type: "ab_schedule_next_stage",
+        applicationId: bApp.id,
+        kind: "Spotkanie z zespołem",
+        plannedFor: "12.11.2026",
+      },
+      "2026-11-10T10:00:00.000Z",
+    );
+    expect(
+      isCredibleContinuation(
+        s,
+        s.applications.find((x) => x.id === bApp.id)!,
+      ),
+    ).toBe(false);
+
+    s = as(s, "candidate-anna");
+    s = transition(
+      s,
+      { type: "ab_respond_next_stage", applicationId: bApp.id, response: "accepted" },
+      "2026-11-11T10:00:00.000Z",
+    );
+    expect(
+      isCredibleContinuation(
+        s,
+        s.applications.find((x) => x.id === bApp.id)!,
+      ),
+    ).toBe(true);
+
+    // Over 14 days from continued -> not credible
+    s.abExperiment!.nextStagesScheduled[bApp.id].scheduledAt = "2026-11-25T10:00:00.000Z";
+    expect(
+      isCredibleContinuation(
+        s,
+        s.applications.find((x) => x.id === bApp.id)!,
+      ),
+    ).toBe(false);
+
+    const demo = transition(initialState(), { type: "ab_load_demo" });
+    const metrics = computeAbMetrics(demo);
+    expect(metrics.B.firmsWithShortlist).toBe(1);
+    expect(metrics.A.firmsWithShortlist).toBe(0);
+    expect(metrics.B.credibleCount).toBe(2);
+    expect(metrics.diagnosticsB.sharedPassports).toBe(2);
+    for (const app of demo.applications) {
+      const job = demo.jobs.find((item) => item.id === app.jobId)!;
+      expect(job.publishedAt >= "2027-01-11" && job.publishedAt < "2027-02-16").toBe(true);
+      expect(app.events[0].at > job.publishedAt).toBe(true);
+    }
   });
 });

@@ -2,8 +2,19 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ApplicationRecord } from "./application-record";
-import { nextStages, stageLabels, type Application } from "./model";
+import {
+  companyVariant,
+  nextStages,
+  stageLabels,
+  type Application,
+  type ReasonCategory,
+} from "./model";
 import { usePrototype } from "./store";
+import {
+  EmployerPassportTabContent,
+  RecruiterDecisionAndNextStagePanel,
+  VariantBadge,
+} from "./ab-simulation";
 import posthog from "posthog-js";
 
 const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
@@ -12,10 +23,24 @@ export function RecruitingApplication({ application }: { application: Applicatio
   const { state, run } = usePrototype();
   const [note, setNote] = useState("");
   const [announcement, setAnnouncement] = useState("");
+  const savedMeta = state.abExperiment?.decisionMeta[application.id];
+  const [selectedReasons, setSelectedReasons] = useState<ReasonCategory[]>(
+    savedMeta?.reasons ?? [],
+  );
+  const [reasonFragment, setReasonFragment] = useState(savedMeta?.fragment ?? "");
   const statusRef = useRef<HTMLSpanElement>(null);
   const pendingFocus = useRef(false);
   const company = state.companies.find((item) => item.id === application.companyId);
+  const variant = companyVariant(state, application.companyId);
   const availableStages = nextStages[application.stage];
+
+  function toggleReason(category: ReasonCategory) {
+    setSelectedReasons((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category],
+    );
+  }
 
   useLayoutEffect(() => {
     if (pendingFocus.current) {
@@ -32,6 +57,18 @@ export function RecruitingApplication({ application }: { application: Applicatio
         audience="employer"
         history={application.events}
         statusRef={statusRef}
+        headerBadge={<VariantBadge variant={variant} />}
+        extraSections={
+          variant === "B"
+            ? [
+                {
+                  value: "passport",
+                  label: "Paszport",
+                  content: <EmployerPassportTabContent application={application} />,
+                },
+              ]
+            : []
+        }
         footer={
           availableStages.length > 0 ? (
             <>
@@ -43,9 +80,24 @@ export function RecruitingApplication({ application }: { application: Applicatio
                     variant={stage === "rejected" ? "outline" : "default"}
                     onClick={async () => {
                       pendingFocus.current = true;
-                      if (
-                        await run({ type: "stage", applicationId: application.id, stage, note })
-                      ) {
+                      const ok =
+                        application.stage === "first_conversation_held" &&
+                        selectedReasons.length > 0
+                          ? await run({
+                              type: "ab_stage_reason",
+                              applicationId: application.id,
+                              stage,
+                              note,
+                              reasons: selectedReasons,
+                              fragment: reasonFragment,
+                            })
+                          : await run({
+                              type: "stage",
+                              applicationId: application.id,
+                              stage,
+                              note,
+                            });
+                      if (ok) {
                         if (posthogToken)
                           posthog.capture("application_stage_updated", {
                             application_stage: stage,
@@ -67,6 +119,13 @@ export function RecruitingApplication({ application }: { application: Applicatio
           )
         }
       >
+        <RecruiterDecisionAndNextStagePanel
+          application={application}
+          selectedReasons={selectedReasons}
+          onToggleReason={toggleReason}
+          reasonFragment={reasonFragment}
+          onChangeFragment={setReasonFragment}
+        />
         {availableStages.length > 0 ? (
           <>
             <h3>

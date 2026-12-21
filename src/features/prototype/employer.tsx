@@ -12,52 +12,69 @@ import {
   seniorityLabels,
   contractLabels,
 } from "@/features/jobs/presentation";
-import { currentPerson, jobSchema } from "./model";
+import { currentPerson, jobSchema, companyVariant, roleShortlistSummary } from "./model";
 import { usePrototype } from "./store";
 import { Field } from "./workspace";
 import { Empty, NotFound, PageTitle } from "./shell";
+import { VariantBadge } from "./ab-simulation";
+import { Badge } from "@/components/ui/badge";
 
 export function EmployerJobs() {
   const { state } = usePrototype();
   const person = currentPerson(state)!;
   const jobs = state.jobs.filter((x) => x.companyId === person.companyId);
+  const variant = person.companyId ? companyVariant(state, person.companyId) : "A";
   return (
     <>
       <PageTitle
         action={
-          <Link to="/app/oferty/nowa" className={buttonVariants()}>
-            Dodaj ofertę
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {jobs.some((job) => job.publicationStatus === "published") && (
+              <VariantBadge variant={variant} />
+            )}
+            <Link to="/app/oferty/nowa" className={buttonVariants()}>
+              Dodaj ofertę
+            </Link>
+          </div>
         }
       >
         Moje oferty
       </PageTitle>
       <div className="space-y-4">
         {jobs.length ? (
-          jobs.map((job) => (
-            <article key={job.id} className="prototype-panel">
-              <div className="flex flex-wrap justify-between gap-4">
-                <div>
-                  <Link
-                    className="text-xl font-semibold text-[var(--gui-link)]"
-                    to={`/app/oferty/${job.id}`}
-                  >
-                    {job.title}
-                  </Link>
-                  <p className="mt-3 text-muted-foreground">
-                    {state.applications.filter((x) => x.jobId === job.id).length} aplikacji ·{" "}
-                    {job.publicationStatus === "published" ? "Opublikowana" : "Szkic"}
-                  </p>
+          jobs.map((job) => {
+            const summary = roleShortlistSummary(state, job.id);
+            return (
+              <article key={job.id} className="prototype-panel">
+                <div className="flex flex-wrap justify-between gap-4">
+                  <div>
+                    <Link
+                      className="text-xl font-semibold text-[var(--gui-link)]"
+                      to={`/app/oferty/${job.id}`}
+                    >
+                      {job.title}
+                    </Link>
+                    <p className="mt-3 text-muted-foreground">
+                      {summary.applications} aplikacji ·{" "}
+                      {job.publicationStatus === "published" ? "Opublikowana" : "Szkic"} ·{" "}
+                      {summary.continued} continue ({summary.invited} zaproszeń)
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">
+                      {summary.met ? "Krótka lista zebrana" : "Brak krótkiej listy"}
+                    </Badge>
+                    <Link
+                      to={`/oferty/${job.slug}`}
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                    >
+                      Zobacz ofertę
+                    </Link>
+                  </div>
                 </div>
-                <Link
-                  to={`/oferty/${job.slug}`}
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  Zobacz ofertę
-                </Link>
-              </div>
-            </article>
-          ))
+              </article>
+            );
+          })
         ) : (
           <Empty>Nie masz jeszcze ofert. Dodaj pierwszą ofertę.</Empty>
         )}

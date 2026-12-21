@@ -19,6 +19,8 @@ export function ApplicationRecord({
   audience,
   history,
   statusRef,
+  extraSections = [],
+  headerBadge,
   children,
   footer,
 }: {
@@ -30,6 +32,8 @@ export function ApplicationRecord({
   audience: "candidate" | "employer";
   history: RecordEvent[];
   statusRef?: Ref<HTMLSpanElement>;
+  extraSections?: { value: string; label: string; content: ReactNode }[];
+  headerBadge?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -56,6 +60,7 @@ export function ApplicationRecord({
             {stageLabels[application.stage]}
           </span>
           <MatchScore score={application.score} />
+          {headerBadge}
           {submitted && (
             <span>
               Złożona:{" "}
@@ -93,6 +98,7 @@ export function ApplicationRecord({
                 </>
               ),
             },
+            ...extraSections,
           ]}
           footer={footer}
         >

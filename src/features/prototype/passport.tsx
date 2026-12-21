@@ -21,13 +21,13 @@ import {
 
 const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 
-const textFields = [
+export const textFields = [
   ["context", "Kontekst pracy"],
   ["contribution", "Twój osobisty wkład"],
   ["outcome", "Rezultat"],
   ["evidence", "Jak sprawdzono rezultat i czego nie ustalono?"],
 ] as const;
-const storyTitles: Record<keyof typeof passportPaths, Record<StorySource, string>> = {
+export const storyTitles: Record<keyof typeof passportPaths, Record<StorySource, string>> = {
   build: {
     context: "Od czego zaczęła się praca nad rozwiązaniem?",
     contribution: "Jak powstało rozwiązanie?",
@@ -47,7 +47,7 @@ const storyTitles: Record<keyof typeof passportPaths, Record<StorySource, string
     evidence: "Co pomiar pokazał, a czego nie?",
   },
 };
-const scales = [
+export const scales = [
   [
     "Osobisty wkład",
     "Pojedyncze zadanie",
@@ -104,7 +104,7 @@ function decisionLabel(value: string) {
   return `Zapraszam: ${passportCases.find((item) => item.id === value)?.name}`;
 }
 
-function PassportFacts({ value }: { value: Passport }) {
+export function PassportFacts({ value }: { value: Passport }) {
   return (
     <dl className="space-y-3 break-words">
       {textAreas.map(({ id, label, read }) => (
@@ -123,7 +123,7 @@ function PassportFacts({ value }: { value: Passport }) {
   );
 }
 
-function ImpactAxis({
+export function ImpactAxis({
   scale,
   index,
   pair,
@@ -210,7 +210,7 @@ function confirmedStories(value: Passport) {
   });
 }
 
-function StoryHighlights({ value }: { value: Passport }) {
+export function StoryHighlights({ value }: { value: Passport }) {
   const stories = confirmedStories(value);
   return stories.length ? (
     <ul className="list-disc space-y-1 pl-5 [overflow-wrap:anywhere]">
@@ -223,7 +223,7 @@ function StoryHighlights({ value }: { value: Passport }) {
   );
 }
 
-function StorySuggestion({
+export function StorySuggestion({
   title,
   quote,
   choice,

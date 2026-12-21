@@ -10,12 +10,20 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { JobCard } from "@/features/jobs/job-card";
 import { ApplicationOfferPreview } from "@/features/jobs/application-offer-preview";
 import { usePrototype } from "./store";
-import { currentPerson, publishedJobs, stageLabels, MIN_APPLICATION_ANSWER_LENGTH } from "./model";
+import {
+  companyVariant,
+  currentPerson,
+  publishedJobs,
+  stageLabels,
+  MIN_APPLICATION_ANSWER_LENGTH,
+} from "./model";
+import { Badge } from "@/components/ui/badge";
 import { PageTitle, Empty, NotFound, Notice } from "./shell";
 import { CvAttachment } from "./cv-attachment";
 import { MatchScore } from "./match-score";
 import { RecruitingApplication } from "./recruiting-application";
 import { CandidateApplication } from "./candidate-application";
+import { EmployerAbStatusBanner, PostSubmitPassportPrompt } from "./ab-simulation";
 import posthog from "posthog-js";
 import { posthogLogger } from "@/lib/posthog-logger";
 
@@ -284,10 +292,16 @@ export function ApplyPage() {
   const [confettiOrigin, setConfettiOrigin] = useState<ConfettiOrigin | null>(null);
   useEffect(() => {
     if (!submitted) return;
+    const created = state.applications.find(
+      (item) => item.jobId === job?.id && item.candidateId === person.id,
+    );
+    const target = created
+      ? `/app/aplikacje?wyslano=1&nowa=${encodeURIComponent(created.id)}`
+      : "/app/aplikacje?wyslano=1";
     const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900;
-    const timeout = window.setTimeout(() => navigate("/app/aplikacje?wyslano=1"), delay);
+    const timeout = window.setTimeout(() => navigate(target), delay);
     return () => window.clearTimeout(timeout);
-  }, [submitted, navigate]);
+  }, [submitted, navigate, state.applications, job?.id, person.id]);
   const answerLength = answer.trim().length;
   const answerInvalid = attempted && answerLength < MIN_APPLICATION_ANSWER_LENGTH;
   const consentInvalid = attempted && !consent;
@@ -456,6 +470,7 @@ export function ApplicationsPage({ employer = false }: { employer?: boolean }) {
   const person = currentPerson(state)!;
   const [query, setQuery] = useState("");
   const [params] = useSearchParams();
+  const newlySubmittedId = params.get("nowa");
   const applications = state.applications.filter(
     (x) =>
       (employer ? x.companyId === person.companyId : x.candidateId === person.id) &&
@@ -471,33 +486,55 @@ export function ApplicationsPage({ employer = false }: { employer?: boolean }) {
           <CheckCircle2 className="inline size-5" /> Aplikacja została wysłana.
         </Notice>
       )}
+      {!employer && newlySubmittedId && (
+        <PostSubmitPassportPrompt applicationId={newlySubmittedId} />
+      )}
+      {employer && person.companyId && <EmployerAbStatusBanner companyId={person.companyId} />}
       <Field label={employer ? "Szukaj kandydata lub oferty" : "Szukaj oferty"}>
         <Input value={query} onChange={(e) => setQuery(e.target.value)} />
       </Field>
       <div className="mt-6 space-y-4">
         {applications.length ? (
-          applications.map((a) => (
-            <article className="prototype-panel" key={a.id}>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <Link
-                    className="text-xl font-semibold text-[var(--gui-link)]"
-                    to={`${employer ? "/app/kandydaci" : "/app/aplikacje"}/${a.id}`}
-                  >
-                    {employer ? a.candidateName : a.jobTitle}
-                  </Link>
-                  <p className="my-3 text-muted-foreground">
-                    {employer
-                      ? a.jobTitle
-                      : state.companies.find((x) => x.id === a.companyId)?.name}
-                  </p>
-                  <p>{stageLabels[a.stage]}</p>
+          applications.map((a) => {
+            const isB = companyVariant(state, a.companyId) === "B";
+            const passportShared = Boolean(state.abExperiment?.applicationPassports[a.id]?.shared);
+            return (
+              <article className="prototype-panel" key={a.id}>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <Link
+                      className="text-xl font-semibold text-[var(--gui-link)]"
+                      to={`${employer ? "/app/kandydaci" : "/app/aplikacje"}/${a.id}`}
+                    >
+                      {employer ? a.candidateName : a.jobTitle}
+                    </Link>
+                    <p className="my-3 text-muted-foreground">
+                      {employer
+                        ? a.jobTitle
+                        : state.companies.find((x) => x.id === a.companyId)?.name}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p>{stageLabels[a.stage]}</p>
+                      {isB && (
+                        <Badge
+                          variant="outline"
+                          className={
+                            passportShared
+                              ? "border-foreground bg-[var(--gui-color-1-transparent)]"
+                              : undefined
+                          }
+                        >
+                          {passportShared ? "Paszport udostępniony" : "Wariant B · bez Paszportu"}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <MatchScore score={a.score} />
                 </div>
-                <MatchScore score={a.score} />
-              </div>
-              {employer && <p className="mt-4 text-muted-foreground">{a.summary}</p>}
-            </article>
-          ))
+                {employer && <p className="mt-4 text-muted-foreground">{a.summary}</p>}
+              </article>
+            );
+          })
         ) : (
           <Empty>Brak aplikacji spełniających kryteria.</Empty>
         )}

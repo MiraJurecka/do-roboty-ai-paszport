@@ -103,6 +103,7 @@ export function Shell() {
       ? employerNav
       : person?.role === "operator"
         ? ([
+            ["/app/eksperyment-ab", "Symulacja testu A/B", LayoutDashboard],
             ["/app/case", "Materiały case study", FileText],
             ["/app/wyniki-paszportu", "Wyniki Paszportu", LayoutDashboard],
           ] as const)

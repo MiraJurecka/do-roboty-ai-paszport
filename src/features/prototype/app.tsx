@@ -20,6 +20,11 @@ import { EmployerJobs, EmployerJobEditor, CompanyEditor } from "./employer";
 import { SettingsPage, PrivacyPage } from "./settings";
 import { CasePage } from "./case";
 import { CandidatePassport, RecruiterPassport, PassportAdmin } from "./passport";
+import {
+  AbExperimentSimulatorPage,
+  ApplicationPassportPage,
+  RoleCandidatesComparisonPage,
+} from "./ab-simulation";
 import { isPublicAnalyticsEnvironment } from "@/lib/analytics";
 function AppRoutes() {
   const location = useLocation();
@@ -176,6 +181,30 @@ function AppRoutes() {
           element={
             <RequireRole role="employer">
               <ApplicationDetail employer />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="app/aplikacje/:id/paszport"
+          element={
+            <RequireRole role="candidate">
+              <ApplicationPassportPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="app/kandydaci/porownaj/:jobId"
+          element={
+            <RequireRole role="employer">
+              <RoleCandidatesComparisonPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="app/eksperyment-ab"
+          element={
+            <RequireRole role="operator">
+              <AbExperimentSimulatorPage />
             </RequireRole>
           }
         />
